@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <ItemGroup>
+    <ProjectReference Include="..\NetLMS.Application\NetLMS.Application.csproj" />
+  </ItemGroup>
+
+</Project>
