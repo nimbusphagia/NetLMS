@@ -1,0 +1,13 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/NetLMS.Api/NetLMS.Api.csproj" />
+    <Project Path="src/NetLMS.Application/NetLMS.Application.csproj" />
+    <Project Path="src/NetLMS.Domain/NetLMS.Domain.csproj" />
+    <Project Path="src/NetLMS.Infrastructure/NetLMS.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Acceptance.Tests/Acceptance.Tests.csproj" />
+    <Project Path="tests/Api.IntegrationTests/Api.IntegrationTests.csproj" />
+    <Project Path="tests/Architecture.Tests/Architecture.Tests.csproj" />
+  </Folder>
+</Solution>
