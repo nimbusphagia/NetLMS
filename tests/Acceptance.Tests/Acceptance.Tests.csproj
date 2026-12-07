@@ -10,10 +10,12 @@
 
   <ItemGroup>
     <Using Include="Shouldly" />
+    <Using Include="System.Net.HttpStatusCode" Static="true" />
     <Using Include="Xunit" />
   </ItemGroup>
 
   <ItemGroup>
+    <PackageReference Include="PdfPig" />
     <PackageReference Include="Shouldly" />
     <PackageReference Include="xunit.v3.mtp-v2" />
   </ItemGroup>
