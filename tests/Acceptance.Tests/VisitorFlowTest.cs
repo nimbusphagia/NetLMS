@@ -250,4 +250,25 @@ public class VisitorFlowTest : FlowTest
         summary["overdue"].Long().ShouldBe(0);
         summary["closed"].Long().ShouldBe(1);
     }
+
+    [Fact]
+    public async Task The_listing_counts_the_copies_ever_lent_in_the_asked_library()
+    {
+        long role = await Role(InstitutionId);
+        long ana = await Visitor(role);
+        await Visitor(role, "Bea");
+        long main = await Library(InstitutionId);
+        long annex = await Library(InstitutionId, "Annex");
+        await ResolveAll(await Lend(main, ana, await Copies(main, 2)).Expect(Created), "RETURNED");
+        await Lend(main, ana, [await Copy(main)]).Expect(Created);
+        await Lend(annex, ana, [await Copy(annex)]).Expect(Created);
+
+        // Returned or not, only the asked library's; without loans there, none
+        JsonArray listed = (await Staff.Get(Visitors($"?loansLibraryId={main}")).Expect(OK)).Content();
+        listed[0]!["name"].Text().ShouldBe("Ana");
+        listed[0]!["loanedCopies"].Long().ShouldBe(3);
+        listed[1]!["loanedCopies"].Long().ShouldBe(0);
+        // Without a library, no count
+        (await Staff.Get(Visitors()).Expect(OK)).Content()[0]!["loanedCopies"].ShouldBeNull();
+    }
 }

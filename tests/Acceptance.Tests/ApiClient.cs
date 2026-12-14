@@ -18,9 +18,14 @@ public sealed class ApiClient : IDisposable
 
     private readonly HttpClient _http;
 
-    public ApiClient()
+    // The backend counts its rate limits per client address, which it reads from X-Forwarded-For
+    public ApiClient(string? address = null)
     {
         _http = new HttpClient(new HttpClientHandler { CookieContainer = Cookies }) { BaseAddress = BaseUrl };
+        if (address is not null)
+        {
+            _http.DefaultRequestHeaders.Add("X-Forwarded-For", address);
+        }
     }
 
     public CookieContainer Cookies { get; } = new();

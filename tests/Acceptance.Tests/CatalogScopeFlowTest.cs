@@ -130,7 +130,9 @@ public class CatalogScopeFlowTest : FlowTest
 
         (await Staff.Get(Own("/books")).Expect(OK)).Content().Count.ShouldBe(3);
         (await Staff.Get(Own("/books?stocked=true")).Expect(OK)).Content().Count.ShouldBe(2);
-        (await Staff.Get(Own($"/books?libraryId={main}")).Expect(OK)).Ids().ShouldBe([shared]);
+        (await Staff.Get(Own($"/books?stocked=true&libraryId={main}")).Expect(OK)).Ids().ShouldBe([shared]);
+        // A library alone only scopes the counts: books without copies there stay listed
+        (await Staff.Get(Own($"/books?libraryId={main}")).Expect(OK)).Content().Count.ShouldBe(3);
         // Copies of another institution don't count
         (await _otherLibrarian.Get(Other("/books?stocked=true")).Expect(OK)).Content().ShouldBeEmpty();
         await Admin.Get("/api/books?stocked=true").Expect(BadRequest);
