@@ -42,6 +42,12 @@ public class AuthFlowTest : FlowTest
     }
 
     [Fact]
+    public async Task Health_is_open_without_a_session()
+    {
+        await Anonymous().Get("/actuator/health").Expect(OK);
+    }
+
+    [Fact]
     public async Task Login_without_csrf_is_forbidden()
     {
         await Anonymous()
@@ -59,6 +65,15 @@ public class AuthFlowTest : FlowTest
 
         await session.Get("/api/auth/me").Expect(OK);
         await other.Get("/api/auth/me").Expect(Unauthorized);
+    }
+
+    [Fact]
+    public async Task Demo_entry_is_not_found_outside_the_demo()
+    {
+        await Anonymous().Post("/api/auth/demo").Expect(NotFound);
+
+        JsonNode me = await Anonymous().Login(Username("admin"), Password).Expect(OK);
+        me["demo"]!.GetValue<bool>().ShouldBeFalse();
     }
 
     [Fact]

@@ -88,6 +88,11 @@ public class LabelFlowTest : FlowTest
         return Staff.Get(Url($"/copies?{string.Join('&', states.Select(state => $"labelState={state}"))}")).Expect(OK);
     }
 
+    private Task<JsonNode> LabelSummary()
+    {
+        return Staff.Get(Url("/copies/label-summary")).Expect(OK);
+    }
+
     private Task<HttpResponseMessage> MarkPlaced(long copy, string text)
     {
         return Staff.Post(Url("/labels/mark-placed"), new { labels = new[] { new { copyId = copy, text } } });
@@ -320,6 +325,11 @@ public class LabelFlowTest : FlowTest
         (await CopiesIn("UNLABELLED")).Ids().ShouldBe([unlabelled]);
         (await CopiesIn("NO_PATTERN")).Ids().ShouldBe([none]);
         (await CopiesIn("OUTDATED")).Content().ShouldBeEmpty();
+        JsonNode summary = await LabelSummary();
+        summary["noPattern"].Long().ShouldBe(1);
+        summary["unlabelled"].Long().ShouldBe(1);
+        summary["labelled"].Long().ShouldBe(1);
+        summary["outdated"].Long().ShouldBe(0);
 
         await Admin.Put($"/api/categories/{novela}", new { name = "Novela", code = "NAR" }).Expect(OK);
 
@@ -327,6 +337,9 @@ public class LabelFlowTest : FlowTest
         JsonNode outdated = await CopiesIn("OUTDATED");
         outdated.Ids().ShouldBe([placed]);
         outdated.Content()[0]!["label"]!["state"].Text().ShouldBe("OUTDATED");
+        summary = await LabelSummary();
+        summary["labelled"].Long().ShouldBe(0);
+        summary["outdated"].Long().ShouldBe(1);
         JsonNode pending = await CopiesIn("UNLABELLED", "NO_PATTERN");
         pending["page"]!["totalElements"].Long().ShouldBe(2);
         pending.Ids().ShouldBe([unlabelled, none]);
