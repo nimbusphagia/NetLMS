@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore.Infrastructure;
 using NetLMS.Domain.Accounts;
 using NetLMS.Domain.Catalog;
 using NetLMS.Domain.Inventory;
+using NetLMS.Domain.Loans;
 using NetLMS.Domain.Organizations;
 
 namespace NetLMS.Application.Common;
@@ -42,6 +43,16 @@ public interface IAppDbContext
     DbSet<CopyConditionEvent> CopyConditionEvents { get; }
 
     DbSet<StockMovement> StockMovements { get; }
+
+    DbSet<VisitorRole> VisitorRoles { get; }
+
+    DbSet<SchoolGrade> SchoolGrades { get; }
+
+    DbSet<Visitor> Visitors { get; }
+
+    DbSet<VisitorIncidentType> VisitorIncidentTypes { get; }
+
+    DbSet<VisitorIncident> VisitorIncidents { get; }
 
     DatabaseFacade Database { get; }
 

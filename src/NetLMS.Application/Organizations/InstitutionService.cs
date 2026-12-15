@@ -2,12 +2,13 @@ using Microsoft.EntityFrameworkCore;
 using NetLMS.Application.Accounts;
 using NetLMS.Application.Common;
 using NetLMS.Application.Common.Errors;
+using NetLMS.Application.Loans;
 using NetLMS.Domain.Organizations;
 
 namespace NetLMS.Application.Organizations;
 
 // The scope check on {institutionId} has already turned other organizations' ids into 404s
-public sealed class InstitutionService(IAppDbContext db, ICurrentAccount current)
+public sealed class InstitutionService(IAppDbContext db, ICurrentAccount current, ILoanApi loans)
 {
     public async Task<List<InstitutionResponse>> FindAllAsync(bool? active, CancellationToken cancellationToken)
     {
@@ -33,8 +34,11 @@ public sealed class InstitutionService(IAppDbContext db, ICurrentAccount current
     {
         Institution institution = new() { OrganizationId = current.OrganizationId, Name = request.Name!.Trim(), TimeZone = ValidZone(request.TimeZone!) };
         await RequireNameAvailableAsync(institution, cancellationToken);
+        await using var transaction = await db.Database.BeginTransactionAsync(cancellationToken);
         db.Institutions.Add(institution);
         await db.SaveChangesAsync(cancellationToken);
+        await loans.CopyTemplatesAsync(institution.OrganizationId, institution.Id, cancellationToken);
+        await transaction.CommitAsync(cancellationToken);
         return institution.ToResponse();
     }
 

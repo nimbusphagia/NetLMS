@@ -6,6 +6,7 @@ using NetLMS.Domain;
 using NetLMS.Domain.Accounts;
 using NetLMS.Domain.Catalog;
 using NetLMS.Domain.Inventory;
+using NetLMS.Domain.Loans;
 using NetLMS.Domain.Organizations;
 
 namespace NetLMS.Infrastructure.Persistence;
@@ -46,6 +47,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CopyConditionEvent> CopyConditionEvents => Set<CopyConditionEvent>();
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
+    public DbSet<VisitorRole> VisitorRoles => Set<VisitorRole>();
+
+    public DbSet<SchoolGrade> SchoolGrades => Set<SchoolGrade>();
+
+    public DbSet<Visitor> Visitors => Set<Visitor>();
+
+    public DbSet<VisitorIncidentType> VisitorIncidentTypes => Set<VisitorIncidentType>();
+
+    public DbSet<VisitorIncident> VisitorIncidents => Set<VisitorIncident>();
 
     // The keys behind the session and CSRF cookies, so they outlive a restart
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();

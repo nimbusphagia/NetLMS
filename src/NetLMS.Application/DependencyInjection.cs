@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using NetLMS.Application.Accounts;
 using NetLMS.Application.Catalog;
 using NetLMS.Application.Inventory;
+using NetLMS.Application.Loans;
 using NetLMS.Application.Organizations;
 
 namespace NetLMS.Application;
@@ -31,6 +32,10 @@ public static class DependencyInjection
         services.AddScoped<ShelfService>();
         services.AddScoped<CopyService>();
         services.AddScoped<StockMovementService>();
+        services.AddScoped<ILoanApi, LoanApi>();
+        services.AddScoped<VisitorRuleService>();
+        services.AddScoped<VisitorService>();
+        services.AddScoped<IncidentService>();
         return services;
     }
 }
