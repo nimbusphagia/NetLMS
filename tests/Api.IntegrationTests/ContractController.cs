@@ -39,7 +39,7 @@ public sealed class ContractController(TimeProvider time) : ControllerBase
         .Add("kind", item => item.Kind);
 
     [HttpGet("items")]
-    public PagedResponse<ItemResponse> List([FromQuery] PageRequest page, [FromQuery] ItemKind[] kind)
+    public PagedResponse<ItemResponse> List([FromQuery] PageRequest pageable, [FromQuery] ItemKind[] kind)
     {
         DateTimeOffset now = new(2026, 12, 14, 10, 30, 0, TimeSpan.FromHours(-5));
         IQueryable<ItemResponse> items = new ItemResponse[]
@@ -48,8 +48,8 @@ public sealed class ContractController(TimeProvider time) : ControllerBase
             new("Bea", ItemKind.ReturnedDamaged, now.AddTicks(1234560)),
             new("Cris", ItemKind.Book, now),
         }.AsQueryable().Where(item => kind.Length == 0 || kind.Contains(item.Kind));
-        List<ItemResponse> sorted = [.. items.SortBy(page, Sort, "name")];
-        return PagedResponse<ItemResponse>.Create([.. sorted.Skip(page.Page * page.Size).Take(page.Size)], page, sorted.Count);
+        List<ItemResponse> sorted = [.. items.SortBy(pageable, Sort, "name")];
+        return PagedResponse<ItemResponse>.Create([.. sorted.Skip(pageable.Page * pageable.Size).Take(pageable.Size)], pageable, sorted.Count);
     }
 
     [HttpPost("items")]

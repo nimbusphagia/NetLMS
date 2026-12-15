@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using NetLMS.Application.Common;
 using NetLMS.Domain;
 using NetLMS.Domain.Accounts;
+using NetLMS.Domain.Catalog;
 using NetLMS.Domain.Organizations;
 
 namespace NetLMS.Infrastructure.Persistence;
@@ -16,6 +17,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<Institution> Institutions => Set<Institution>();
 
     public DbSet<Account> Accounts => Users;
+
+    public DbSet<Author> Authors => Set<Author>();
+
+    public DbSet<Publisher> Publishers => Set<Publisher>();
+
+    public DbSet<Collection> Collections => Set<Collection>();
+
+    public DbSet<Series> Series => Set<Series>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Subcategory> Subcategories => Set<Subcategory>();
+
+    public DbSet<Tag> Tags => Set<Tag>();
+
+    public DbSet<Book> Books => Set<Book>();
+
+    public DbSet<DeweyTag> DeweyTags => Set<DeweyTag>();
 
     // The keys behind the session and CSRF cookies, so they outlive a restart
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
@@ -33,7 +52,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         }
         // Nothing is deleted in cascade; SQL Server would also reject the several cascade paths
         // that lead to an organization
-        foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(type => type.GetForeignKeys()))
+        foreach (var foreignKey in modelBuilder.Model.GetEntityTypes().SelectMany(type => type.GetForeignKeys()).Where(key => !key.IsOwnership))
         {
             foreignKey.DeleteBehavior = DeleteBehavior.Restrict;
         }

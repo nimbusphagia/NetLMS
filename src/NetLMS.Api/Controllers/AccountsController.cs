@@ -14,9 +14,9 @@ public sealed class AccountsController(AccountService accounts) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResponse<AccountResponse>> FindAll(
-        long? institutionId, AccountRole? role, bool? active, [FromQuery] PageRequest page, CancellationToken cancellationToken)
+        long? institutionId, AccountRole? role, bool? active, [FromQuery] PageRequest pageable, CancellationToken cancellationToken)
     {
-        return accounts.FindAllAsync(institutionId, role, active, page, cancellationToken);
+        return accounts.FindAllAsync(institutionId, role, active, pageable, cancellationToken);
     }
 
     [HttpGet("{accountId}")]
