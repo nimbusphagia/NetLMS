@@ -1,6 +1,7 @@
 namespace NetLMS.Application.Common.Paging;
 
-// Bound from ?page=&size=&sort= as Spring Data reads them: pages from 0, out-of-range values fall back
+// Bound from ?page=&size=&sort= as Spring Data reads them: pages from 0, out-of-range values fall back.
+// Actions name it pageable: a parameter named page would take ?page= as its prefix and miss the rest.
 public sealed record PageRequest(int Page = 0, int Size = PageRequest.DefaultSize, string[]? Sort = null)
 {
     public const int DefaultSize = 20;

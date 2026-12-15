@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using NetLMS.Domain.Accounts;
+using NetLMS.Domain.Catalog;
 using NetLMS.Domain.Organizations;
 
 namespace NetLMS.Application.Common;
@@ -12,6 +13,24 @@ public interface IAppDbContext
     DbSet<Institution> Institutions { get; }
 
     DbSet<Account> Accounts { get; }
+
+    DbSet<Author> Authors { get; }
+
+    DbSet<Publisher> Publishers { get; }
+
+    DbSet<Collection> Collections { get; }
+
+    DbSet<Series> Series { get; }
+
+    DbSet<Category> Categories { get; }
+
+    DbSet<Subcategory> Subcategories { get; }
+
+    DbSet<Tag> Tags { get; }
+
+    DbSet<Book> Books { get; }
+
+    DbSet<DeweyTag> DeweyTags { get; }
 
     DatabaseFacade Database { get; }
 

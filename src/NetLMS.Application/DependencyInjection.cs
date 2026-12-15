@@ -1,6 +1,7 @@
 using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using NetLMS.Application.Accounts;
+using NetLMS.Application.Catalog;
 using NetLMS.Application.Organizations;
 
 namespace NetLMS.Application;
@@ -15,6 +16,16 @@ public static class DependencyInjection
         services.AddScoped<InstitutionService>();
         services.AddScoped<AccountService>();
         services.AddScoped<OwnerInitializer>();
+        services.AddScoped<CatalogAccess>();
+        services.AddScoped<AuthorService>();
+        services.AddScoped<PublisherService>();
+        services.AddScoped<CollectionService>();
+        services.AddScoped<SeriesService>();
+        services.AddScoped<CategoryService>();
+        services.AddScoped<SubcategoryService>();
+        services.AddScoped<TagService>();
+        services.AddScoped<BookService>();
+        services.AddScoped<DeweyTagService>();
         return services;
     }
 }

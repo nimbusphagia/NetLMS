@@ -17,7 +17,8 @@ public static class DependencyInjection
     {
         services.AddSingleton<AuditInterceptor>();
         services.AddDbContext<AppDbContext>((provider, options) => options
-            .UseSqlServer(configuration.GetConnectionString("Default"))
+            // A book with its contributors and tags in one query would repeat its row for each pair
+            .UseSqlServer(configuration.GetConnectionString("Default"), sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
             .AddInterceptors(provider.GetRequiredService<AuditInterceptor>()));
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
         services.AddDataProtection().SetApplicationName("NetLMS").PersistKeysToDbContext<AppDbContext>();

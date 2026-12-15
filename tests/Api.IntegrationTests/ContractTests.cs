@@ -42,6 +42,10 @@ public class ContractTests(ApiFactory factory)
         first["createdAt"]!.GetValue<string>().ShouldBe("2026-12-14T15:30:00.123456Z");
         page["content"]![1]!["createdAt"]!.GetValue<string>().ShouldBe("2026-12-14T15:30:00Z");
 
+        JsonNode second = await Expect(_client.GetAsync("/test/items?page=1&size=2&sort=name", TestContext.Current.CancellationToken), OK);
+        second["page"]!.ToJsonString().ShouldBe("""{"size":2,"number":1,"totalElements":3,"totalPages":2}""");
+        second["content"]![0]!["name"]!.GetValue<string>().ShouldBe("Cris");
+
         JsonNode filtered = await Expect(_client.GetAsync("/test/items?kind=RETURNED_DAMAGED&page=-1&size=0", TestContext.Current.CancellationToken), OK);
         filtered["content"]!.AsArray().Count.ShouldBe(1);
         filtered["page"]!["size"]!.GetValue<int>().ShouldBe(20);

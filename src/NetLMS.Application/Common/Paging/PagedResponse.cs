@@ -8,6 +8,11 @@ public sealed record PagedResponse<T>(IReadOnlyList<T> Content, PageMetadata Pag
         int pages = (int)((total + request.Size - 1) / request.Size);
         return new(content, new PageMetadata(request.Size, request.Page, total, pages));
     }
+
+    public PagedResponse<TResult> Map<TResult>(Func<T, TResult> map)
+    {
+        return new([.. Content.Select(map)], Page);
+    }
 }
 
 public sealed record PageMetadata(int Size, int Number, long TotalElements, int TotalPages);
