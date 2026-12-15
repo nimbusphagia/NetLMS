@@ -998,6 +998,265 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                     b.ToTable("StockMovementLines", (string)null);
                 });
 
+            modelBuilder.Entity("NetLMS.Domain.Loans.SchoolGrade", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Grade")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Level")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<long>("OrganizationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "InstitutionId", "Level", "Grade")
+                        .IsUnique();
+
+                    b.ToTable("SchoolGrades", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_SchoolGrades_Grade", "([Level] = 'Primary' AND [Grade] BETWEEN 1 AND 6) OR ([Level] = 'Secondary' AND [Grade] BETWEEN 1 AND 5)");
+                        });
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.Visitor", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("GradeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long>("RoleId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("GradeId");
+
+                    b.HasIndex("RoleId");
+
+                    b.HasIndex(new[] { "InstitutionId", "GradeId", "Name" }, "UX_Visitors_Name")
+                        .IsUnique()
+                        .HasFilter("[Active] = 1");
+
+                    b.ToTable("Visitors");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorIncident", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("LibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<long>("RecordedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<long>("TypeId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("VisitorId")
+                        .HasColumnType("bigint");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecordedById");
+
+                    b.HasIndex("InstitutionId", "LibraryId");
+
+                    b.HasIndex("InstitutionId", "TypeId");
+
+                    b.HasIndex("InstitutionId", "VisitorId");
+
+                    b.HasIndex("VisitorId", "CreatedAt");
+
+                    b.ToTable("VisitorIncidents");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorIncidentType", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<bool>("Serious")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("Weight")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("VisitorIncidentTypes", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VisitorIncidentTypes_Weight", "[Weight] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorRole", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int>("GraceDays")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("MaxActiveLoans")
+                        .HasColumnType("int");
+
+                    b.Property<int>("MaxDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<long>("OrganizationId")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("OverdueBlockThreshold")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("RequiresGrade")
+                        .HasColumnType("bit");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OrganizationId", "InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("VisitorRoles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_VisitorRoles_GraceDays", "[GraceDays] >= 0");
+
+                            t.HasCheckConstraint("CK_VisitorRoles_MaxActiveLoans", "[MaxActiveLoans] > 0");
+
+                            t.HasCheckConstraint("CK_VisitorRoles_MaxDays", "[MaxDays] > 0");
+
+                            t.HasCheckConstraint("CK_VisitorRoles_OverdueBlockThreshold", "[OverdueBlockThreshold] > 0");
+                        });
+                });
+
             modelBuilder.Entity("NetLMS.Domain.Organizations.Institution", b =>
                 {
                     b.Property<long>("Id")
@@ -1462,6 +1721,104 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                     b.Navigation("Copy");
 
                     b.Navigation("Movement");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.SchoolGrade", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Organizations.Institution", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "InstitutionId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.Visitor", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Loans.SchoolGrade", "Grade")
+                        .WithMany()
+                        .HasForeignKey("GradeId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NetLMS.Domain.Organizations.Institution", null)
+                        .WithMany()
+                        .HasForeignKey("InstitutionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Loans.VisitorRole", "Role")
+                        .WithMany()
+                        .HasForeignKey("RoleId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Grade");
+
+                    b.Navigation("Role");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorIncident", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Accounts.Account", "RecordedBy")
+                        .WithMany()
+                        .HasForeignKey("RecordedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Inventory.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("InstitutionId", "LibraryId")
+                        .HasPrincipalKey("InstitutionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NetLMS.Domain.Loans.VisitorIncidentType", "Type")
+                        .WithMany()
+                        .HasForeignKey("InstitutionId", "TypeId")
+                        .HasPrincipalKey("InstitutionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Loans.Visitor", null)
+                        .WithMany()
+                        .HasForeignKey("InstitutionId", "VisitorId")
+                        .HasPrincipalKey("InstitutionId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+
+                    b.Navigation("RecordedBy");
+
+                    b.Navigation("Type");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorIncidentType", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Organizations.Institution", null)
+                        .WithMany()
+                        .HasForeignKey("InstitutionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorRole", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Organizations.Organization", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Organizations.Institution", null)
+                        .WithMany()
+                        .HasForeignKey("OrganizationId", "InstitutionId")
+                        .HasPrincipalKey("OrganizationId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
                 });
 
             modelBuilder.Entity("NetLMS.Domain.Organizations.Institution", b =>
