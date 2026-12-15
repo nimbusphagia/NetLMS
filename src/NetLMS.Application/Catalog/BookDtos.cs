@@ -1,5 +1,6 @@
 using FluentValidation;
 using NetLMS.Application.Common;
+using NetLMS.Application.Inventory;
 using NetLMS.Domain.Catalog;
 
 namespace NetLMS.Application.Catalog;
@@ -78,7 +79,11 @@ public sealed record BookFilter(
     long[]? TagIds,
     string? Country,
     bool? Active,
-    CatalogScope Scope = CatalogScope.All)
+    CatalogScope Scope = CatalogScope.All,
+    // Only books with copies in the institution, or in LibraryId when given
+    bool? Stocked = null,
+    // Counts only the copies in this library of the institution
+    long? LibraryId = null)
 {
     public string? Search { get; } = Search.TrimToNull();
 
@@ -109,12 +114,14 @@ public sealed record BookResponse(
     string? Isbn,
     string? DeweyNumber,
     IReadOnlyList<TagResponse> Tags,
-    bool Active);
+    bool Active,
+    // Only in an institution's listing
+    CopyCount? Copies);
 
 public static class BookMappings
 {
     // Needs the book's references and contributors loaded
-    public static BookResponse ToResponse(this Book book)
+    public static BookResponse ToResponse(this Book book, CopyCount? copies = null)
     {
         return new(
             book.Id,
@@ -138,7 +145,8 @@ public static class BookMappings
             book.Isbn,
             book.DeweyNumber,
             [.. book.Tags.Select(tag => tag.ToResponse())],
-            book.Active);
+            book.Active,
+            copies);
     }
 
     private static AuthorResponse[] Contributors(Book book, ContributorRole role)

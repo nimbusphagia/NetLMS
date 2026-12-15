@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using NetLMS.Domain.Accounts;
 using NetLMS.Domain.Catalog;
+using NetLMS.Domain.Inventory;
 using NetLMS.Domain.Organizations;
 
 namespace NetLMS.Application.Common;
@@ -31,6 +32,16 @@ public interface IAppDbContext
     DbSet<Book> Books { get; }
 
     DbSet<DeweyTag> DeweyTags { get; }
+
+    DbSet<Library> Libraries { get; }
+
+    DbSet<Shelf> Shelves { get; }
+
+    DbSet<Copy> Copies { get; }
+
+    DbSet<CopyConditionEvent> CopyConditionEvents { get; }
+
+    DbSet<StockMovement> StockMovements { get; }
 
     DatabaseFacade Database { get; }
 

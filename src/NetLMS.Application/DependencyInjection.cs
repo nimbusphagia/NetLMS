@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using NetLMS.Application.Accounts;
 using NetLMS.Application.Catalog;
+using NetLMS.Application.Inventory;
 using NetLMS.Application.Organizations;
 
 namespace NetLMS.Application;
@@ -26,6 +27,10 @@ public static class DependencyInjection
         services.AddScoped<TagService>();
         services.AddScoped<BookService>();
         services.AddScoped<DeweyTagService>();
+        services.AddScoped<LibraryService>();
+        services.AddScoped<ShelfService>();
+        services.AddScoped<CopyService>();
+        services.AddScoped<StockMovementService>();
         return services;
     }
 }
