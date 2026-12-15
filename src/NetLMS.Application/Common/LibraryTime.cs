@@ -1,10 +1,9 @@
 using Microsoft.EntityFrameworkCore;
-using NetLMS.Application.Common;
 using NetLMS.Application.Common.Errors;
 
-namespace NetLMS.Application.Loans;
+namespace NetLMS.Application.Common;
 
-// Loans count days in the time zone of the library's institution
+// Days and printed times follow the time zone of the library's institution
 internal static class LibraryTime
 {
     public static async Task<TimeZoneInfo> ZoneOfLibraryAsync(this IAppDbContext db, long libraryId, CancellationToken cancellationToken)

@@ -56,6 +56,14 @@ public sealed class LabelsController(LabelService labels) : ControllerBase
         return labels.GetHistoryAsync(libraryId, bookId, cancellationToken);
     }
 
+    [HttpPost("labels/sheet")]
+    public async Task<FileContentResult> Sheet(long libraryId, LabelSheetRequest request, CancellationToken cancellationToken)
+    {
+        byte[] pdf = await labels.PrintSheetAsync(libraryId, request.CopyIds!, cancellationToken);
+        Response.Headers.ContentDisposition = "inline; filename=\"tejuelos.pdf\"";
+        return File(pdf, "application/pdf");
+    }
+
     [HttpPost("labels/mark-placed")]
     public Task<List<CopyLabelResponse>> MarkPlaced(long libraryId, MarkPlacedRequest request, CancellationToken cancellationToken)
     {

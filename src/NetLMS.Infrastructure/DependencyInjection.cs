@@ -5,8 +5,10 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using NetLMS.Application.Common;
+using NetLMS.Application.Inventory;
 using NetLMS.Domain.Accounts;
 using NetLMS.Infrastructure.Identity;
+using NetLMS.Infrastructure.Pdf;
 using NetLMS.Infrastructure.Persistence;
 
 namespace NetLMS.Infrastructure;
@@ -21,6 +23,7 @@ public static class DependencyInjection
             .UseSqlServer(configuration.GetConnectionString("Default"), sql => sql.UseQuerySplittingBehavior(QuerySplittingBehavior.SplitQuery))
             .AddInterceptors(provider.GetRequiredService<AuditInterceptor>()));
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
+        services.AddSingleton<ILabelSheet, QuestPdfLabelSheet>();
         services.AddDataProtection().SetApplicationName("NetLMS").PersistKeysToDbContext<AppDbContext>();
 
         services
