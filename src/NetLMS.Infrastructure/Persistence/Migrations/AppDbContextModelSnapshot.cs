@@ -708,6 +708,296 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                     b.ToTable("Tags");
                 });
 
+            modelBuilder.Entity("NetLMS.Domain.Inventory.Copy", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("BookId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset?>("DamagedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("DamagedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<int>("Iteration")
+                        .HasColumnType("int");
+
+                    b.Property<long>("LibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<long>("ShelfId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<long?>("TransferredFromId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("BookId");
+
+                    b.HasIndex("DamagedById");
+
+                    b.HasIndex("TransferredFromId")
+                        .IsUnique()
+                        .HasFilter("[TransferredFromId] IS NOT NULL");
+
+                    b.HasIndex("LibraryId", "ShelfId");
+
+                    b.HasIndex(new[] { "LibraryId", "BookId", "Iteration" }, "UX_Copies_Number")
+                        .IsUnique()
+                        .HasFilter("[Status] IN ('Available', 'OnLoan')");
+
+                    b.ToTable("Copies", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Copies_Damage", "([DamagedAt] IS NULL AND [DamagedById] IS NULL) OR ([DamagedAt] IS NOT NULL AND [DamagedById] IS NOT NULL)");
+
+                            t.HasCheckConstraint("CK_Copies_Iteration", "[Iteration] > 0");
+                        });
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.CopyConditionEvent", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("ActorId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("CopyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Reason")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ActorId");
+
+                    b.HasIndex("CopyId");
+
+                    b.ToTable("CopyConditionEvents");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.Library", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("bit");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("InstitutionId", "Name")
+                        .IsUnique();
+
+                    b.ToTable("Libraries");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.Shelf", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<bool>("IsDefault")
+                        .HasColumnType("bit");
+
+                    b.Property<long>("LibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LibraryId", "Name")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "LibraryId" }, "UX_Shelves_Default")
+                        .IsUnique()
+                        .HasFilter("[IsDefault] = 1");
+
+                    b.ToTable("Shelves");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.StockMovement", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("LibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<long>("SignedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Type")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SignedById");
+
+                    b.HasIndex("LibraryId", "CreatedAt");
+
+                    b.ToTable("StockMovements");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.StockMovementLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CopyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("MovementId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("RecoveredLineId")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CopyId");
+
+                    b.HasIndex("RecoveredLineId")
+                        .IsUnique()
+                        .HasFilter("[RecoveredLineId] IS NOT NULL");
+
+                    b.HasIndex("MovementId", "CopyId")
+                        .IsUnique();
+
+                    b.ToTable("StockMovementLines", (string)null);
+                });
+
             modelBuilder.Entity("NetLMS.Domain.Organizations.Institution", b =>
                 {
                     b.Property<long>("Id")
@@ -1058,6 +1348,122 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("NetLMS.Domain.Inventory.Copy", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Catalog.Book", "Book")
+                        .WithMany()
+                        .HasForeignKey("BookId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Accounts.Account", null)
+                        .WithMany()
+                        .HasForeignKey("DamagedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NetLMS.Domain.Inventory.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Inventory.Copy", null)
+                        .WithOne()
+                        .HasForeignKey("NetLMS.Domain.Inventory.Copy", "TransferredFromId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("NetLMS.Domain.Inventory.Shelf", "Shelf")
+                        .WithMany()
+                        .HasForeignKey("LibraryId", "ShelfId")
+                        .HasPrincipalKey("LibraryId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Book");
+
+                    b.Navigation("Library");
+
+                    b.Navigation("Shelf");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.CopyConditionEvent", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Accounts.Account", "Actor")
+                        .WithMany()
+                        .HasForeignKey("ActorId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Inventory.Copy", null)
+                        .WithMany()
+                        .HasForeignKey("CopyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Actor");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.Library", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Organizations.Institution", null)
+                        .WithMany()
+                        .HasForeignKey("InstitutionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.Shelf", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Inventory.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.StockMovement", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Inventory.Library", null)
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Accounts.Account", "SignedBy")
+                        .WithMany()
+                        .HasForeignKey("SignedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("SignedBy");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.StockMovementLine", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Inventory.Copy", "Copy")
+                        .WithMany()
+                        .HasForeignKey("CopyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Inventory.StockMovement", "Movement")
+                        .WithMany("Lines")
+                        .HasForeignKey("MovementId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Inventory.StockMovementLine", null)
+                        .WithOne()
+                        .HasForeignKey("NetLMS.Domain.Inventory.StockMovementLine", "RecoveredLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Copy");
+
+                    b.Navigation("Movement");
+                });
+
             modelBuilder.Entity("NetLMS.Domain.Organizations.Institution", b =>
                 {
                     b.HasOne("NetLMS.Domain.Organizations.Organization", null)
@@ -1065,6 +1471,11 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                         .HasForeignKey("OrganizationId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Inventory.StockMovement", b =>
+                {
+                    b.Navigation("Lines");
                 });
 #pragma warning restore 612, 618
         }

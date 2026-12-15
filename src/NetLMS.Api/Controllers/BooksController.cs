@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using NetLMS.Api.Authorization;
 using NetLMS.Application.Catalog;
 using NetLMS.Application.Common.Paging;
+using NetLMS.Application.Inventory;
 
 namespace NetLMS.Api.Controllers;
 
@@ -17,6 +18,12 @@ public sealed class BooksController(BookService books) : ControllerBase
         [FromRoute] long? institutionId, [FromQuery] BookFilter filter, [FromQuery] PageRequest pageable, CancellationToken cancellationToken)
     {
         return books.FindAllAsync(institutionId, filter, pageable, cancellationToken);
+    }
+
+    [HttpGet("stock")]
+    public Task<StockSummary> SummarizeStock([FromRoute] long? institutionId, long? libraryId, CancellationToken cancellationToken)
+    {
+        return books.SummarizeStockAsync(institutionId, libraryId, cancellationToken);
     }
 
     [HttpGet("{id}")]

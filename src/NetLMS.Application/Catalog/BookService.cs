@@ -2,7 +2,9 @@ using Microsoft.EntityFrameworkCore;
 using NetLMS.Application.Common;
 using NetLMS.Application.Common.Errors;
 using NetLMS.Application.Common.Paging;
+using NetLMS.Application.Inventory;
 using NetLMS.Domain.Catalog;
+using NetLMS.Domain.Inventory;
 
 namespace NetLMS.Application.Catalog;
 
@@ -18,10 +20,31 @@ public sealed class BookService(IAppDbContext db, CatalogAccess access)
     public async Task<PagedResponse<BookResponse>> FindAllAsync(
         long? institutionId, BookFilter filter, PageRequest page, CancellationToken cancellationToken)
     {
-        PagedResponse<Book> books = await WithDetail(Filter(access.In(db.Books, institutionId, filter.Scope), filter))
-            .SortBy(page, Sort, "id")
-            .ToPageAsync(page, cancellationToken);
-        return books.Map(book => book.ToResponse());
+        IQueryable<Book> query = Filter(access.In(db.Books, institutionId, filter.Scope), filter);
+        if (filter.Stocked == true)
+        {
+            IQueryable<Copy> stock = db.Copies.OnShelves().InInstitution(RequireInstitution(institutionId), filter.LibraryId);
+            query = query.Where(book => stock.Any(copy => copy.BookId == book.Id));
+        }
+        PagedResponse<Book> books = await WithDetail(query).SortBy(page, Sort, "id").ToPageAsync(page, cancellationToken);
+        if (institutionId is not long institution)
+        {
+            return books.Map(book => book.ToResponse());
+        }
+        long[] ids = [.. books.Content.Select(book => book.Id)];
+        Dictionary<long, CopyCount> copies = await db.Copies
+            .InInstitution(institution, filter.LibraryId)
+            .Where(copy => ids.Contains(copy.BookId))
+            .CountOnShelvesByAsync(copy => copy.BookId, cancellationToken);
+        return books.Map(book => book.ToResponse(copies.GetValueOrDefault(book.Id, CopyCount.None)));
+    }
+
+    // The whole catalog's stock, not just a page of it
+    public async Task<StockSummary> SummarizeStockAsync(long? institutionId, long? libraryId, CancellationToken cancellationToken)
+    {
+        IQueryable<Copy> stock = db.Copies.InInstitution(RequireInstitution(institutionId), libraryId);
+        long books = await stock.OnShelves().Select(copy => copy.BookId).Distinct().LongCountAsync(cancellationToken);
+        return new(books, await stock.CountOnShelvesAsync(cancellationToken));
     }
 
     public async Task<BookResponse> FindOneAsync(long? institutionId, long id, CancellationToken cancellationToken)
@@ -57,6 +80,11 @@ public sealed class BookService(IAppDbContext db, CatalogAccess access)
         book.Active = active;
         await db.SaveChangesAsync(cancellationToken);
         return await FindOneAsync(institutionId, id, cancellationToken);
+    }
+
+    private static long RequireInstitution(long? institutionId)
+    {
+        return institutionId ?? throw new BadRequestException("Only an institution's catalog has stock");
     }
 
     private static IQueryable<Book> Filter(IQueryable<Book> books, BookFilter filter)
