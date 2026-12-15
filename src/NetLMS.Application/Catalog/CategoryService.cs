@@ -6,7 +6,7 @@ using NetLMS.Domain.Catalog;
 
 namespace NetLMS.Application.Catalog;
 
-public sealed class CategoryService(IAppDbContext db, CatalogAccess access)
+public sealed class CategoryService(IAppDbContext db, CatalogAccess access, LabelDataPolicy labelData)
 {
     private static readonly SortFields<Category> Sort = new SortFields<Category>()
         .Add("id", category => category.Id)
@@ -43,10 +43,13 @@ public sealed class CategoryService(IAppDbContext db, CatalogAccess access)
     public async Task<CategoryResponse> EditAsync(long? institutionId, long id, CategoryRequest request, CancellationToken cancellationToken)
     {
         Category category = await FindOwnedAsync(institutionId, id, cancellationToken);
+        bool recoded = category.Code != request.Code;
         category.Name = request.Name!;
         category.Code = request.Code!;
         await RequireUniqueAsync(category, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        List<long> bookIds = recoded ? await db.Books.Where(book => book.CategoryId == id).Select(book => book.Id).ToListAsync(cancellationToken) : [];
+        await labelData.RequireUnlockedAsync(bookIds, [LabelPart.Category], cancellationToken);
+        await labelData.SaveAsync(bookIds, cancellationToken);
         return category.ToResponse();
     }
 

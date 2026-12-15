@@ -35,6 +35,8 @@ public interface IAppDbContext
 
     DbSet<DeweyTag> DeweyTags { get; }
 
+    DbSet<MalagaEntry> MalagaEntries { get; }
+
     DbSet<Library> Libraries { get; }
 
     DbSet<Shelf> Shelves { get; }
@@ -44,6 +46,12 @@ public interface IAppDbContext
     DbSet<CopyConditionEvent> CopyConditionEvents { get; }
 
     DbSet<StockMovement> StockMovements { get; }
+
+    DbSet<LabelScheme> LabelSchemes { get; }
+
+    DbSet<BookLabel> BookLabels { get; }
+
+    DbSet<BookLabelRevision> BookLabelRevisions { get; }
 
     DbSet<VisitorRole> VisitorRoles { get; }
 

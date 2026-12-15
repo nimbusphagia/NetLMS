@@ -5,13 +5,14 @@ using NetLMS.Application.Common;
 using NetLMS.Application.Common.Errors;
 using NetLMS.Application.Common.Paging;
 using NetLMS.Application.Organizations;
+using NetLMS.Domain.Catalog;
 using NetLMS.Domain.Inventory;
 
 namespace NetLMS.Application.Inventory;
 
 // Each operation is a single save, so its movements and copy changes land together or not at all
 public sealed class StockMovementService(
-    IAppDbContext db, ICurrentAccount current, AccessGuard guard, CatalogAccess catalog, LibraryService libraries, CopyService copies)
+    IAppDbContext db, ICurrentAccount current, AccessGuard guard, CatalogAccess catalog, LibraryService libraries, CopyService copies, LabelService labels)
 {
     private static readonly MovementReason[] EntryReasons = [MovementReason.Purchase, MovementReason.Donation, MovementReason.Other];
 
@@ -52,6 +53,8 @@ public sealed class StockMovementService(
             .AsNoTracking()
             .FirstOrDefaultAsync(movement => movement.Id == movementId && movement.LibraryId == libraryId, cancellationToken)
             ?? throw new NotFoundException("Movement not found in this library");
+        List<Copy> lineCopies = [.. movement.Lines.Select(line => line.Copy).OrderBy(copy => copy.BookId).ThenBy(copy => copy.Iteration)];
+        Dictionary<long, CopyLabelResponse> copyLabels = await labels.LabelsOfAsync(lineCopies, cancellationToken);
         return new(
             movement.Id,
             movement.LibraryId,
@@ -61,11 +64,8 @@ public sealed class StockMovementService(
             movement.SignedById,
             movement.SignedBy.FullName,
             movement.CreatedAt,
-            [.. movement.Lines
-                .Select(line => line.Copy)
-                .OrderBy(copy => copy.BookId)
-                .ThenBy(copy => copy.Iteration)
-                .Select(copy => new StockMovementLineResponse(copy.Id, copy.BookId, copy.Book.Title, copy.Iteration, copy.ShelfId, copy.Shelf.Name, copy.Status))]);
+            [.. lineCopies.Select(copy => new StockMovementLineResponse(
+                copy.Id, copy.BookId, copy.Book.Title, copy.Iteration, copy.ShelfId, copy.Shelf.Name, copy.Status, copyLabels[copy.Id]))]);
     }
 
     public async Task<StockEntryResponse> RegisterEntryAsync(long libraryId, StockEntryRequest request, CancellationToken cancellationToken)
@@ -81,17 +81,20 @@ public sealed class StockMovementService(
 
         StockMovement movement = Movement(library.Id, MovementType.Entry, reason, request.Notes);
         Dictionary<long, Shelf> shelves = [];
+        Dictionary<long, BookLabel?> patterns = [];
         foreach (StockEntryItemRequest item in items)
         {
+            long bookId = item.BookId!.Value;
             Shelf shelf = await ShelfAsync(libraryId, item.ShelfId, shelves, cancellationToken);
-            int first = await NextIterationAsync(libraryId, item.BookId!.Value, cancellationToken);
-            for (int i = 0; i < item.Quantity; i++)
-            {
-                movement.Lines.Add(new() { Copy = new() { LibraryId = libraryId, BookId = item.BookId.Value, Shelf = shelf, Iteration = first + i } });
-            }
+            int first = await db.NextCopyNumberAsync(libraryId, bookId, cancellationToken);
+            List<int> numbers = [.. Enumerable.Range(first, item.Quantity!.Value)];
+            numbers.ForEach(number => movement.Lines.Add(new() { Copy = new() { LibraryId = libraryId, BookId = bookId, Shelf = shelf, Iteration = number } }));
+            patterns[bookId] = item.LabelParts is null
+                ? await db.BookLabels.FirstOrDefaultAsync(pattern => pattern.LibraryId == libraryId && pattern.BookId == bookId, cancellationToken)
+                : await EnsurePatternAsync(library, bookId, item.LabelParts, numbers, cancellationToken);
         }
         await db.SaveChangesAsync(cancellationToken);
-        return EntryResponse(movement);
+        return EntryResponse(movement, copy => patterns[copy.BookId]?.TextFor(copy.Iteration));
     }
 
     public async Task<StockEntryResponse> RegisterRecoveryAsync(long libraryId, StockRecoveryRequest request, CancellationToken cancellationToken)
@@ -131,11 +134,18 @@ public sealed class StockMovementService(
                 copy.Iteration = numbers.Max() + 1;
                 numbers.Add(copy.Iteration);
             }
+            // Another copy took its label while it was lost, so the one it brings has to be replaced
+            if (copy.PlacedText is string placed
+                && await db.Copies.OnShelves().AnyAsync(other => other.LibraryId == libraryId && other.PlacedText == placed, cancellationToken))
+            {
+                copy.ClearPlaced();
+            }
             copy.Status = CopyStatus.Available;
             movement.Lines.Add(new() { Copy = copy, RecoveredLineId = lossLine });
         }
         await db.SaveChangesAsync(cancellationToken);
-        return EntryResponse(movement);
+        Dictionary<long, CopyLabelResponse> recovered = await labels.LabelsOfAsync(lost, cancellationToken);
+        return EntryResponse(movement, copy => recovered[copy.Id].Text);
     }
 
     public async Task<StockExitResponse> RegisterExitAsync(long libraryId, StockExitRequest request, CancellationToken cancellationToken)
@@ -191,7 +201,7 @@ public sealed class StockMovementService(
         Dictionary<long, int> next = [];
         foreach (Copy original in originals)
         {
-            int iteration = next.TryGetValue(original.BookId, out int last) ? last + 1 : await NextIterationAsync(destinationId, original.BookId, cancellationToken);
+            int iteration = next.TryGetValue(original.BookId, out int last) ? last + 1 : await db.NextCopyNumberAsync(destinationId, original.BookId, cancellationToken);
             next[original.BookId] = iteration;
             entry.Lines.Add(new() { Copy = original.TransferTo(shelf, iteration) });
         }
@@ -235,14 +245,6 @@ public sealed class StockMovementService(
         return shelf;
     }
 
-    private async Task<int> NextIterationAsync(long libraryId, long bookId, CancellationToken cancellationToken)
-    {
-        int? last = await db.Copies.OnShelves()
-            .Where(copy => copy.LibraryId == libraryId && copy.BookId == bookId)
-            .MaxAsync(copy => (int?)copy.Iteration, cancellationToken);
-        return (last ?? 0) + 1;
-    }
-
     private StockMovement Movement(long libraryId, MovementType type, MovementReason reason, string? notes)
     {
         StockMovement movement = new() { LibraryId = libraryId, Type = type, Reason = reason, SignedById = current.Id, Notes = notes };
@@ -271,7 +273,21 @@ public sealed class StockMovementService(
         return movement;
     }
 
-    private static StockEntryResponse EntryResponse(StockMovement movement)
+    // Conflicts name the book, as an entry can have several
+    private async Task<BookLabel> EnsurePatternAsync(
+        Library library, long bookId, IReadOnlyDictionary<LabelPart, string?> parts, List<int> numbers, CancellationToken cancellationToken)
+    {
+        try
+        {
+            return await labels.EnsurePatternAsync(library, bookId, parts, numbers, cancellationToken);
+        }
+        catch (ConflictException conflict)
+        {
+            throw new ConflictException(conflict.Code, $"Book {bookId}: {conflict.Message}", conflict.Properties);
+        }
+    }
+
+    private static StockEntryResponse EntryResponse(StockMovement movement, Func<Copy, string?> labelText)
     {
         return new(
             movement.Id,
@@ -279,6 +295,6 @@ public sealed class StockMovementService(
             movement.Reason,
             movement.Notes,
             movement.CreatedAt,
-            [.. movement.Lines.Select(line => new StockEntryCopyResponse(line.Copy.Id, line.Copy.BookId, line.Copy.Iteration, line.Copy.Shelf.Id, line.Copy.Shelf.Name))]);
+            [.. movement.Lines.Select(line => new StockEntryCopyResponse(line.Copy.Id, line.Copy.BookId, line.Copy.Iteration, line.Copy.Shelf.Id, line.Copy.Shelf.Name, labelText(line.Copy)))]);
     }
 }

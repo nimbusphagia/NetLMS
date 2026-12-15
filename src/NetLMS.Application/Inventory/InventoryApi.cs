@@ -1,10 +1,26 @@
+using Microsoft.EntityFrameworkCore;
+using NetLMS.Application.Common;
 using NetLMS.Application.Common.Errors;
 using NetLMS.Domain.Inventory;
 
 namespace NetLMS.Application.Inventory;
 
-internal sealed class InventoryApi(LibraryService libraries, CopyService copies, StockMovementService movements) : IInventoryApi
+internal sealed class InventoryApi(IAppDbContext db, LibraryService libraries, CopyService copies, StockMovementService movements, LabelService labels)
+    : IInventoryApi
 {
+    public async Task<Dictionary<long, string>> GetLabelTextsAsync(IReadOnlyCollection<long> copyIds, CancellationToken cancellationToken)
+    {
+        List<Copy> found = await db.Copies.Where(copy => copyIds.Contains(copy.Id)).ToListAsync(cancellationToken);
+        return (await labels.LabelsOfAsync(found, cancellationToken)).Values
+            .Where(label => (label.PlacedText ?? label.Text) is not null)
+            .ToDictionary(label => label.CopyId, label => (label.PlacedText ?? label.Text)!);
+    }
+
+    public Task RecomposeBooksAsync(IReadOnlyCollection<long> bookIds, CancellationToken cancellationToken)
+    {
+        return labels.RecomposeBooksAsync(bookIds, cancellationToken);
+    }
+
     public async Task ReserveForLoanAsync(long libraryId, IReadOnlyList<long> copyIds, bool allowDamaged, CancellationToken cancellationToken)
     {
         await libraries.FindActiveAsync(libraryId, cancellationToken);

@@ -1,5 +1,6 @@
 using FluentValidation;
 using NetLMS.Application.Common;
+using NetLMS.Domain.Catalog;
 using NetLMS.Domain.Inventory;
 
 namespace NetLMS.Application.Inventory;
@@ -9,8 +10,9 @@ public sealed record StockEntryRequest(MovementReason? Reason, string? Notes, IR
     public string? Notes { get; } = Notes.TrimToNull();
 }
 
-// Without a shelf the copies go to the library's default one
-public sealed record StockEntryItemRequest(long? BookId, int? Quantity, long? ShelfId);
+// Without a shelf the copies go to the library's default one. Without label parts they are
+// registered without labels; parts left out take their derived value.
+public sealed record StockEntryItemRequest(long? BookId, int? Quantity, long? ShelfId, IReadOnlyDictionary<LabelPart, string?>? LabelParts);
 
 public sealed record StockExitRequest(MovementReason? Reason, string? Notes, IReadOnlyList<long>? CopyIds)
 {
@@ -32,7 +34,8 @@ public sealed record StockMovementFilter(MovementType? Type, MovementReason? Rea
 public sealed record StockEntryResponse(
     long MovementId, long LibraryId, MovementReason Reason, string? Notes, DateTimeOffset CreatedAt, IReadOnlyList<StockEntryCopyResponse> Copies);
 
-public sealed record StockEntryCopyResponse(long CopyId, long BookId, int CopyNumber, long ShelfId, string ShelfName);
+// LabelText is what the copy should show; null while its book has no label in the library
+public sealed record StockEntryCopyResponse(long CopyId, long BookId, int CopyNumber, long ShelfId, string ShelfName, string? LabelText);
 
 public sealed record StockExitResponse(
     long MovementId, long LibraryId, MovementReason Reason, string? Notes, DateTimeOffset CreatedAt, IReadOnlyList<StockExitCopyResponse> Copies);
@@ -66,7 +69,7 @@ public sealed record StockMovementDetailResponse(
     IReadOnlyList<StockMovementLineResponse> Copies);
 
 public sealed record StockMovementLineResponse(
-    long CopyId, long BookId, string BookTitle, int CopyNumber, long ShelfId, string ShelfName, CopyStatus CurrentStatus);
+    long CopyId, long BookId, string BookTitle, int CopyNumber, long ShelfId, string ShelfName, CopyStatus CurrentStatus, CopyLabelResponse Label);
 
 internal sealed class StockEntryRequestValidator : AbstractValidator<StockEntryRequest>
 {
@@ -82,6 +85,7 @@ internal sealed class StockEntryRequestValidator : AbstractValidator<StockEntryR
             item.RuleFor(i => i.Quantity)
                 .NotNull().WithMessage("Quantity is missing")
                 .InclusiveBetween(1, 100).WithMessage("Quantity must be between 1 and 100");
+            item.RuleForEach(i => i.LabelParts!.Values).MaximumLength(50).OverridePropertyName("labelParts").When(i => i.LabelParts is not null);
         });
     }
 }

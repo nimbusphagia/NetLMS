@@ -37,6 +37,18 @@ public sealed class LibrariesController(LibraryService libraries) : ControllerBa
         return libraries.EditAsync(libraryId, request, cancellationToken);
     }
 
+    // A dry run counts the patterns that would change, the stuck labels left outdated and the
+    // patterns that could not follow, and saves nothing
+    [HttpPut("libraries/{libraryId}/label-scheme")]
+    [Authorize(Policy = Policies.Admin)]
+    public async Task<IActionResult> AssignScheme(long libraryId, LabelSchemeAssignRequest request, CancellationToken cancellationToken, bool dryRun = false)
+    {
+        long schemeId = request.LabelSchemeId!.Value;
+        return dryRun
+            ? Ok(await libraries.PreviewSchemeAsync(libraryId, schemeId, cancellationToken))
+            : Ok(await libraries.AssignSchemeAsync(libraryId, schemeId, cancellationToken));
+    }
+
     [HttpPatch("libraries/{libraryId}/deactivate")]
     [Authorize(Policy = Policies.Admin)]
     public Task<LibraryResponse> Deactivate(long libraryId, CancellationToken cancellationToken)

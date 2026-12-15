@@ -6,11 +6,11 @@ using NetLMS.Domain.Inventory;
 
 namespace NetLMS.Application.Inventory;
 
-public sealed class ShelfService(IAppDbContext db, LibraryService libraries)
+public sealed class ShelfService(IAppDbContext db, LibraryService libraries, LabelService labels)
 {
     public async Task<List<ShelfResponse>> FindAllAsync(long libraryId, CancellationToken cancellationToken)
     {
-        Dictionary<long, CopyCount> counts = await db.Copies.Where(copy => copy.LibraryId == libraryId).CountOnShelvesByAsync(copy => copy.ShelfId, cancellationToken);
+        Dictionary<long, CopyCount> counts = await db.Copies.Where(copy => copy.LibraryId == libraryId).CountOnShelvesByAsync(db, found => found.Copy.ShelfId, cancellationToken);
         List<Shelf> shelves = await db.Shelves
             .Where(shelf => shelf.LibraryId == libraryId)
             .OrderByDescending(shelf => shelf.IsDefault)
@@ -78,7 +78,8 @@ public sealed class ShelfService(IAppDbContext db, LibraryService libraries)
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    // In the order they stand on the shelf, whatever the requested sort
+    // In label order, as they stand on the shelf, whatever the requested sort; copies of books
+    // without a pattern go last
     public async Task<PagedResponse<CopyResponse>> FindCopiesAsync(
         long libraryId, long shelfId, ShelfCopyFilter filter, PageRequest page, CancellationToken cancellationToken)
     {
@@ -90,13 +91,17 @@ public sealed class ShelfService(IAppDbContext db, LibraryService libraries)
         }
         if (filter.Q is string q)
         {
-            copies = copies.Where(copy => copy.Book.Title.Contains(q));
+            copies = copies.Where(copy => copy.Book.Title.Contains(q) || copy.PlacedText!.Contains(q));
         }
-        PagedResponse<Copy> found = await copies.WithDetail()
-            .OrderBy(copy => copy.Book.Title)
-            .ThenBy(copy => copy.Iteration)
+        PagedResponse<Copy> found = await copies.WithPattern(db)
+            .OrderBy(found => found.Pattern == null)
+            .ThenBy(found => found.Pattern!.Code)
+            .ThenBy(found => found.Copy.Book.Title)
+            .ThenBy(found => found.Copy.Iteration)
+            .Select(found => found.Copy)
+            .WithDetail()
             .ToPageAsync(page, cancellationToken);
-        return found.Map(copy => copy.ToResponse());
+        return await labels.ToResponsesAsync(found, cancellationToken);
     }
 
     internal async Task<Shelf> FindAsync(long libraryId, long shelfId, CancellationToken cancellationToken)
@@ -107,7 +112,7 @@ public sealed class ShelfService(IAppDbContext db, LibraryService libraries)
 
     private async Task<ShelfResponse> ToResponseAsync(Shelf shelf, CancellationToken cancellationToken)
     {
-        return shelf.ToResponse(await db.Copies.Where(copy => copy.ShelfId == shelf.Id).CountOnShelvesAsync(cancellationToken));
+        return shelf.ToResponse(await db.Copies.Where(copy => copy.ShelfId == shelf.Id).CountOnShelvesAsync(db, cancellationToken));
     }
 
     private async Task RequireNameAvailableAsync(long libraryId, Shelf shelf, CancellationToken cancellationToken)

@@ -6,7 +6,7 @@ using NetLMS.Domain.Catalog;
 
 namespace NetLMS.Application.Catalog;
 
-public sealed class AuthorService(IAppDbContext db, CatalogAccess access)
+public sealed class AuthorService(IAppDbContext db, CatalogAccess access, LabelDataPolicy labelData)
 {
     private static readonly SortFields<Author> Sort = new SortFields<Author>()
         .Add("id", author => author.Id)
@@ -43,10 +43,13 @@ public sealed class AuthorService(IAppDbContext db, CatalogAccess access)
     public async Task<AuthorResponse> EditAsync(long? institutionId, long id, AuthorRequest request, CancellationToken cancellationToken)
     {
         Author author = await FindOwnedAsync(institutionId, id, cancellationToken);
+        bool renamed = author.FirstName != request.FirstName || author.LastName != request.LastName;
         author.FirstName = request.FirstName!;
         author.LastName = request.LastName;
         await RequireUniqueAsync(author, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        List<long> bookIds = renamed ? await db.Books.Where(book => book.AuthorId == id).Select(book => book.Id).ToListAsync(cancellationToken) : [];
+        await labelData.RequireUnlockedAsync(bookIds, [LabelPart.AuthorLetters], cancellationToken);
+        await labelData.SaveAsync(bookIds, cancellationToken);
         return author.ToResponse();
     }
 

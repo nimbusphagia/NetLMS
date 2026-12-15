@@ -7,7 +7,7 @@ using NetLMS.Domain.Catalog;
 namespace NetLMS.Application.Catalog;
 
 // Subcategories live under a category the scope can see, shared or its own
-public sealed class SubcategoryService(IAppDbContext db, CatalogAccess access)
+public sealed class SubcategoryService(IAppDbContext db, CatalogAccess access, LabelDataPolicy labelData)
 {
     private static readonly SortFields<Subcategory> Sort = new SortFields<Subcategory>()
         .Add("id", subcategory => subcategory.Id)
@@ -50,10 +50,13 @@ public sealed class SubcategoryService(IAppDbContext db, CatalogAccess access)
         long? institutionId, long categoryId, long id, SubcategoryRequest request, CancellationToken cancellationToken)
     {
         Subcategory subcategory = await FindOwnedAsync(institutionId, categoryId, id, cancellationToken);
+        bool recoded = subcategory.Code != request.Code;
         subcategory.Name = request.Name!;
         subcategory.Code = request.Code!;
         await RequireUniqueAsync(subcategory, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        List<long> bookIds = recoded ? await db.Books.Where(book => book.SubcategoryId == id).Select(book => book.Id).ToListAsync(cancellationToken) : [];
+        await labelData.RequireUnlockedAsync(bookIds, [LabelPart.Subcategory], cancellationToken);
+        await labelData.SaveAsync(bookIds, cancellationToken);
         return subcategory.ToResponse();
     }
 

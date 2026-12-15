@@ -8,7 +8,7 @@ using NetLMS.Domain.Inventory;
 namespace NetLMS.Application.Inventory;
 
 // A copy changed by two requests at once fails on its RowVersion instead of being overwritten
-public sealed class CopyService(IAppDbContext db, ICurrentAccount current, TimeProvider time, ShelfService shelves)
+public sealed class CopyService(IAppDbContext db, ICurrentAccount current, TimeProvider time, ShelfService shelves, LabelService labels)
 {
     private static readonly SortFields<Copy> Sort = new SortFields<Copy>()
         .Add("id", copy => copy.Id)
@@ -30,21 +30,37 @@ public sealed class CopyService(IAppDbContext db, ICurrentAccount current, TimeP
         }
         if (filter.Q is string q)
         {
-            copies = copies.Where(copy => copy.Book.Title.Contains(q));
+            copies = copies.Where(copy => copy.Book.Title.Contains(q) || copy.PlacedText!.Contains(q));
+        }
+        if (filter.LabelState is { Length: > 0 } states)
+        {
+            IQueryable<long> matching = db.Copies.WithPattern(db).InLabelState(states).Select(found => found.Copy.Id);
+            copies = copies.Where(copy => matching.Contains(copy.Id));
         }
         PagedResponse<Copy> found = await copies.WithDetail().SortBy(page, Sort, "book.id", "iteration").ToPageAsync(page, cancellationToken);
-        return found.Map(copy => copy.ToResponse());
+        return await labels.ToResponsesAsync(found, cancellationToken);
+    }
+
+    // The whole library's copies by label state, each counted like the list filtered by it
+    public async Task<LabelCountResponse> SummarizeLabelsAsync(long libraryId, CancellationToken cancellationToken)
+    {
+        IQueryable<PatternedCopy> copies = db.Copies.Where(copy => copy.LibraryId == libraryId).OnShelves().WithPattern(db);
+        return new(
+            await copies.InLabelState([LabelState.NoPattern]).LongCountAsync(cancellationToken),
+            await copies.InLabelState([LabelState.Unlabelled]).LongCountAsync(cancellationToken),
+            await copies.InLabelState([LabelState.Labelled]).LongCountAsync(cancellationToken),
+            await copies.InLabelState([LabelState.Outdated]).LongCountAsync(cancellationToken));
     }
 
     public async Task<CopyResponse> FindOneAsync(long libraryId, long copyId, CancellationToken cancellationToken)
     {
-        return (await FindInLibraryAsync(libraryId, [copyId], cancellationToken))[0].ToResponse();
+        return (await labels.ToResponsesAsync(await FindInLibraryAsync(libraryId, [copyId], cancellationToken), cancellationToken))[0];
     }
 
     // A book without copies in the library counts zero
     public Task<CopyCount> CountBookAsync(long libraryId, long bookId, CancellationToken cancellationToken)
     {
-        return db.Copies.Where(copy => copy.LibraryId == libraryId && copy.BookId == bookId).CountOnShelvesAsync(cancellationToken);
+        return db.Copies.Where(copy => copy.LibraryId == libraryId && copy.BookId == bookId).CountOnShelvesAsync(db, cancellationToken);
     }
 
     public async Task<List<CopyResponse>> MoveAsync(long libraryId, CopyMoveRequest request, CancellationToken cancellationToken)
@@ -57,7 +73,7 @@ public sealed class CopyService(IAppDbContext db, ICurrentAccount current, TimeP
             copy.Shelf = shelf;
         }
         await db.SaveChangesAsync(cancellationToken);
-        return [.. copies.Select(copy => copy.ToResponse())];
+        return await labels.ToResponsesAsync(copies, cancellationToken);
     }
 
     public async Task<CopyResponse> DamageAsync(long libraryId, long copyId, string reason, CancellationToken cancellationToken)
@@ -70,7 +86,7 @@ public sealed class CopyService(IAppDbContext db, ICurrentAccount current, TimeP
         }
         MarkDamaged(copy, reason);
         await db.SaveChangesAsync(cancellationToken);
-        return copy.ToResponse();
+        return (await labels.ToResponsesAsync([copy], cancellationToken))[0];
     }
 
     public async Task<CopyResponse> RepairAsync(long libraryId, long copyId, string reason, CancellationToken cancellationToken)
@@ -84,7 +100,7 @@ public sealed class CopyService(IAppDbContext db, ICurrentAccount current, TimeP
         copy.Repair();
         Record(copy, CopyConditionEventType.Repaired, reason);
         await db.SaveChangesAsync(cancellationToken);
-        return copy.ToResponse();
+        return (await labels.ToResponsesAsync([copy], cancellationToken))[0];
     }
 
     public async Task<List<CopyConditionEventResponse>> ConditionHistoryAsync(long libraryId, long copyId, CancellationToken cancellationToken)

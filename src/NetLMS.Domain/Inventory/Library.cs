@@ -9,4 +9,8 @@ public sealed class Library : Entity
 
     // Stock only enters, leaves or moves through active libraries
     public bool Active { get; set; } = true;
+
+    public long LabelSchemeId { get; set; }
+
+    public LabelScheme LabelScheme { get; private set; } = null!;
 }

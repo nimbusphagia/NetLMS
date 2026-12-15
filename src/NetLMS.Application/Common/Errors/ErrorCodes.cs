@@ -21,6 +21,8 @@ public static class ErrorCodes
     public const string LoanLimitExceeded = "LOAN_LIMIT_EXCEEDED";
     public const string VisitorHasOpenLoans = "VISITOR_HAS_OPEN_LOANS";
 
+    public const string LabelDataLocked = "LABEL_DATA_LOCKED";
+
     public static string ForStatus(int status)
     {
         return status switch

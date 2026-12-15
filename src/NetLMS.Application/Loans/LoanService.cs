@@ -29,7 +29,8 @@ public sealed class LoanService(IAppDbContext db, ICurrentAccount current, TimeP
         PagedResponse<Loan> loans = await WithDetail(Matching(libraryId, filter, now, zone))
             .SortBy(page, Sort, "createdAt,desc", "id,desc")
             .ToPageAsync(page, cancellationToken);
-        return loans.Map(loan => Summary(loan, now, zone));
+        Dictionary<long, string> labels = await inventory.GetLabelTextsAsync([.. loans.Content.SelectMany(loan => loan.Lines).Select(line => line.CopyId)], cancellationToken);
+        return loans.Map(loan => Summary(loan, now, zone, labels));
     }
 
     // The whole library's loans, not just a page of them
@@ -49,7 +50,8 @@ public sealed class LoanService(IAppDbContext db, ICurrentAccount current, TimeP
             .Include(loan => loan.LoanedTo.Grade)
             .FirstOrDefaultAsync(loan => loan.Id == loanId && loan.LibraryId == libraryId, cancellationToken)
             ?? throw new NotFoundException("Loan not found in this library");
-        List<LoanLineDetailResponse> lines = [.. loan.Lines.Select(Line)];
+        Dictionary<long, string> labels = await inventory.GetLabelTextsAsync([.. loan.Lines.Select(line => line.CopyId)], cancellationToken);
+        List<LoanLineDetailResponse> lines = [.. loan.Lines.Select(line => Line(line, labels))];
         Reputation reputation = await visitors.ReputationOfAsync(loan.LoanedTo.InstitutionId, loan.LoanedToId, cancellationToken);
         return new(
             loan.Id,
@@ -231,9 +233,9 @@ public sealed class LoanService(IAppDbContext db, ICurrentAccount current, TimeP
             .Include(loan => loan.Lines).ThenInclude(line => line.ResolvedBy);
     }
 
-    private static LoanSummaryResponse Summary(Loan loan, DateTimeOffset now, TimeZoneInfo zone)
+    private static LoanSummaryResponse Summary(Loan loan, DateTimeOffset now, TimeZoneInfo zone, Dictionary<long, string> labels)
     {
-        List<LoanLineDetailResponse> lines = [.. loan.Lines.Select(Line)];
+        List<LoanLineDetailResponse> lines = [.. loan.Lines.Select(line => Line(line, labels))];
         int open = lines.Count(line => line.ResolvedAt is null);
         return new(
             loan.Id,
@@ -260,8 +262,8 @@ public sealed class LoanService(IAppDbContext db, ICurrentAccount current, TimeP
             : LoanStatus.Open;
     }
 
-    // The label arrives with the labels
-    private static LoanLineDetailResponse Line(LoanLine line)
+    // Labels by copy id: the one stuck on it or the one it should show
+    private static LoanLineDetailResponse Line(LoanLine line, Dictionary<long, string> labels)
     {
         return new(
             line.Id,
@@ -269,7 +271,7 @@ public sealed class LoanService(IAppDbContext db, ICurrentAccount current, TimeP
             line.Copy.BookId,
             line.Copy.Book.Title,
             line.Copy.Iteration,
-            null,
+            labels.GetValueOrDefault(line.CopyId),
             line.Copy.IsDamaged,
             line.ResolvedAt,
             line.ResolvedById,

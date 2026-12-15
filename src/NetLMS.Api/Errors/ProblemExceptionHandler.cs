@@ -7,6 +7,14 @@ namespace NetLMS.Api.Errors;
 
 internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, ILogger<ProblemExceptionHandler> logger) : IExceptionHandler
 {
+    // As SpringLMS words them, for the indexes a user can run into
+    private static readonly Dictionary<string, string> IndexMessages = new()
+    {
+        ["UX_BookLabels_Code"] = "Another book of this library already has this label",
+        ["UX_Copies_PlacedText"] = "Another copy of this library already shows this label",
+        ["UX_BookLabels_Book"] = "The book's label was created meanwhile; please retry",
+    };
+
     public async ValueTask<bool> TryHandleAsync(HttpContext context, Exception exception, CancellationToken cancellationToken)
     {
         (int status, string code, string detail) = exception switch
@@ -14,7 +22,7 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, I
             AppException app => (StatusOf(app), app.Code, app.Message),
             DbUpdateConcurrencyException => (409, ErrorCodes.ConcurrentModification, "The resource was modified by someone else. Reload and try again"),
             // Concurrent writers that passed the services' checks meet the indexes
-            DbUpdateException => (409, ErrorCodes.Conflict, "Data integrity violation"),
+            DbUpdateException update => (409, ErrorCodes.Conflict, IndexMessages.FirstOrDefault(index => update.InnerException?.Message.Contains(index.Key) == true).Value ?? "Data integrity violation"),
             _ => (500, ErrorCodes.InternalError, "Internal server error"),
         };
         if (status == 500)
