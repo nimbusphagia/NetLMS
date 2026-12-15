@@ -383,7 +383,7 @@ public class LabelFlowTest : FlowTest
         long first = await Copy(quijote);
         long second = await Copy(quijote);
         await CreateLabel(quijote, Staff, NoParts).Expect(Created);
-        // Outside Latin-1, which the PDF font covers
+        // Outside Latin-1
         long polish = await Category("Polaca", "ŁOD");
         long lalka = await Book(new { title = "Lalka", categoryId = polish });
         long polishCopy = await Copy(lalka);
@@ -396,7 +396,8 @@ public class LabelFlowTest : FlowTest
         using PdfDocument pdf = PdfDocument.Open(await response.Content.ReadAsByteArrayAsync(TestContext.Current.CancellationToken));
         string text = string.Join('\n', pdf.GetPages().Select(page => ContentOrderTextExtractor.GetText(page)));
         ShouldContainInOrder(text, $"#{second}", "NOV", "QUI", "c.2", $"#{first}", "c.1", $"#{polishCopy}");
-        ShouldContainInOrder(text, "?OD", "LAL");
+        // Spring's standard font has no Ł and prints ?; .NET embeds one that has it
+        text.ShouldMatch(@"[Ł?]OD[\s\S]*LAL");
         text.ShouldNotContain(" / ");
 
         long unlabelled = await Copy(await Book(new { title = "Hamlet" }));

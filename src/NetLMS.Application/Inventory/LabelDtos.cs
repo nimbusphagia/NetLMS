@@ -26,6 +26,8 @@ public sealed record LabelCustomizeRequest(IReadOnlyDictionary<LabelPart, string
     public string? ChangeReason { get; } = ChangeReason?.Trim();
 }
 
+public sealed record LabelSheetRequest(IReadOnlyList<long?>? CopyIds);
+
 // Each copy with the text printed for it, so a pattern that changed since is noticed
 public sealed record MarkPlacedRequest(IReadOnlyList<PlacedLabel?>? Labels);
 
@@ -132,6 +134,15 @@ internal sealed class LabelCustomizeRequestValidator : AbstractValidator<LabelCu
     {
         RuleForEach(request => request.Parts.Values).MaximumLength(50).OverridePropertyName("parts");
         RuleFor(request => request.ChangeReason).NotEmpty().WithMessage("A change reason is required");
+    }
+}
+
+internal sealed class LabelSheetRequestValidator : AbstractValidator<LabelSheetRequest>
+{
+    public LabelSheetRequestValidator()
+    {
+        RuleFor(request => request.CopyIds).NotEmpty().WithMessage("At least one copy is required");
+        RuleForEach(request => request.CopyIds).NotNull();
     }
 }
 

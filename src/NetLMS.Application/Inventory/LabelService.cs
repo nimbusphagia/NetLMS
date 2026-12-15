@@ -14,7 +14,7 @@ namespace NetLMS.Application.Inventory;
 // A book's pattern in a library (BookLabel) holds every decision: the scheme, the part values and
 // the code. A copy only stores the label stuck on it; what it should show is the pattern with its
 // number, so changing a pattern never touches copies and their state is always derived.
-public sealed partial class LabelService(IAppDbContext db, ICurrentAccount current, TimeProvider time, CatalogAccess catalog)
+public sealed partial class LabelService(IAppDbContext db, ICurrentAccount current, TimeProvider time, CatalogAccess catalog, ILabelSheet sheet)
 {
     private const string InitialReason = "Initial label";
     private const string AutoReason = "Updated automatically";
@@ -291,6 +291,21 @@ public sealed partial class LabelService(IAppDbContext db, ICurrentAccount curre
         Copy copy = await db.Copies.FirstOrDefaultAsync(copy => copy.Id == copyId && copy.LibraryId == libraryId, cancellationToken)
             ?? throw new NotFoundException("Copy not found in this library");
         return (await LabelsOfAsync([copy], cancellationToken))[copyId];
+    }
+
+    // Nothing changes until its labels are marked placed
+    public async Task<byte[]> PrintSheetAsync(long libraryId, IReadOnlyList<long?> copyIds, CancellationToken cancellationToken)
+    {
+        long[] ids = [.. copyIds.Select(id => id!.Value)];
+        if (ids.Distinct().Count() != ids.Length)
+        {
+            throw new BadRequestException("A copy appears more than once");
+        }
+        Dictionary<long, Copy> copies = await db.Copies.Where(copy => ids.Contains(copy.Id)).ToDictionaryAsync(copy => copy.Id, cancellationToken);
+        Dictionary<long, BookLabel> patterns = await RequireLabellableAsync(libraryId, ids.Length, [.. copies.Values], cancellationToken);
+        List<LabelSheetEntry> entries = [.. ids.Select(id => copies[id]).Select(copy => new LabelSheetEntry(copy.Id, patterns[copy.BookId].LinesFor(copy.Iteration)))];
+        DateTimeOffset printedAt = TimeZoneInfo.ConvertTime(time.GetUtcNow(), await db.ZoneOfLibraryAsync(libraryId, cancellationToken));
+        return sheet.Render(entries, $"Impreso el {printedAt:yyyy-MM-dd HH:mm}  ·  {entries.Count} tejuelos");
     }
 
     public async Task<List<CopyLabelResponse>> MarkPlacedAsync(long libraryId, IReadOnlyList<PlacedLabel?> placed, CancellationToken cancellationToken)

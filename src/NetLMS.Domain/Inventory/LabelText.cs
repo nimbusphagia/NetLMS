@@ -19,8 +19,8 @@ public static class LabelText
         return string.Join(" / ", Lines(layout, parts, CopyNumberMark));
     }
 
-    // Parts without a value and lines left empty are skipped
-    private static List<string> Lines(LabelLayout layout, IReadOnlyDictionary<LabelPart, LabelValue> parts, string? copyNumber)
+    // Parts without a value and lines left empty are skipped; a sheet prints one line per row
+    public static List<string> Lines(LabelLayout layout, IReadOnlyDictionary<LabelPart, LabelValue> parts, string? copyNumber)
     {
         List<string> lines = [];
         foreach (LabelLine line in layout.Lines)

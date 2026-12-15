@@ -52,6 +52,11 @@ public sealed class BookLabel : Entity
         return LabelText.Compose(Layout, Parts, copyNumber);
     }
 
+    public List<string> LinesFor(int copyNumber)
+    {
+        return LabelText.Lines(Layout, Parts, copyNumber.ToString());
+    }
+
     private static bool SameParts(IReadOnlyDictionary<LabelPart, LabelValue> a, IReadOnlyDictionary<LabelPart, LabelValue> b)
     {
         return a.Count == b.Count && a.All(part => b.GetValueOrDefault(part.Key) == part.Value);
