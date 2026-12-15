@@ -13,13 +13,19 @@ public sealed class VisitorsController(VisitorService visitors) : ControllerBase
 {
     [HttpGet]
     public Task<PagedResponse<VisitorResponse>> FindAll(
-        long institutionId, [FromQuery] VisitorFilter filter, [FromQuery] PageRequest pageable, CancellationToken cancellationToken)
+        long institutionId, [FromQuery] VisitorFilter filter, long? loansLibraryId, [FromQuery] PageRequest pageable, CancellationToken cancellationToken)
     {
-        return visitors.FindAllAsync(institutionId, filter, pageable, cancellationToken);
+        return visitors.FindAllAsync(institutionId, filter, loansLibraryId, pageable, cancellationToken);
+    }
+
+    [HttpGet("summary")]
+    public Task<VisitorCountResponse> Summarize(long institutionId, [FromQuery] VisitorFilter filter, CancellationToken cancellationToken)
+    {
+        return visitors.SummarizeAsync(institutionId, filter, cancellationToken);
     }
 
     [HttpGet("{id}")]
-    public Task<VisitorResponse> FindOne(long institutionId, long id, CancellationToken cancellationToken)
+    public Task<VisitorDetailResponse> FindOne(long institutionId, long id, CancellationToken cancellationToken)
     {
         return visitors.FindOneAsync(institutionId, id, cancellationToken);
     }

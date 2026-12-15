@@ -58,6 +58,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<VisitorIncident> VisitorIncidents => Set<VisitorIncident>();
 
+    public DbSet<Loan> Loans => Set<Loan>();
+
+    public DbSet<LoanLine> LoanLines => Set<LoanLine>();
+
+    public IQueryable<VisitorStats> VisitorStats(DateTimeOffset now) => FromExpression(() => VisitorStats(now));
+
+    public IQueryable<VisitorLibraryHistory> VisitorHistoryByLibrary(DateTimeOffset now) => FromExpression(() => VisitorHistoryByLibrary(now));
+
+    public IQueryable<VisitorOpenLoans> VisitorOpenLoansByLibrary(DateTimeOffset now) => FromExpression(() => VisitorOpenLoansByLibrary(now));
+
     // The keys behind the session and CSRF cookies, so they outlive a restart
     public DbSet<DataProtectionKey> DataProtectionKeys => Set<DataProtectionKey>();
 
@@ -67,6 +77,10 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
         // Case and accent insensitive, so searches and unique indexes need no lower() or unaccent
         modelBuilder.UseCollation("Latin1_General_100_CI_AI");
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
+        foreach (string function in new[] { nameof(VisitorStats), nameof(VisitorHistoryByLibrary), nameof(VisitorOpenLoansByLibrary) })
+        {
+            modelBuilder.HasDbFunction(typeof(AppDbContext).GetMethod(function, [typeof(DateTimeOffset)])!);
+        }
 
         foreach (var entityType in modelBuilder.Model.GetEntityTypes().Where(type => type.ClrType.IsAssignableTo(typeof(Entity))))
         {

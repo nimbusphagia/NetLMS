@@ -79,7 +79,7 @@ public sealed class StockMovementService(
         IReadOnlyList<StockEntryItemRequest> items = request.Items!;
         await RequireUsableBooksAsync(library.InstitutionId, [.. items.Select(item => item.BookId!.Value)], cancellationToken);
 
-        StockMovement movement = Movement(library, MovementType.Entry, reason, request.Notes);
+        StockMovement movement = Movement(library.Id, MovementType.Entry, reason, request.Notes);
         Dictionary<long, Shelf> shelves = [];
         foreach (StockEntryItemRequest item in items)
         {
@@ -112,7 +112,7 @@ public sealed class StockMovementService(
             .GroupBy(line => line.CopyId)
             .ToDictionary(lines => lines.Key, lines => lines.Max(line => line.Id));
 
-        StockMovement movement = Movement(library, MovementType.Entry, MovementReason.Recovery, request.Notes);
+        StockMovement movement = Movement(library.Id, MovementType.Entry, MovementReason.Recovery, request.Notes);
         Dictionary<long, HashSet<int>> taken = [];
         foreach (Copy copy in lost)
         {
@@ -148,7 +148,7 @@ public sealed class StockMovementService(
         Library library = await libraries.FindActiveAsync(libraryId, cancellationToken);
         List<Copy> leaving = await copies.FindInLibraryAsync(libraryId, request.CopyIds!, cancellationToken);
         CopyStatus target = reason == MovementReason.Loss ? CopyStatus.Lost : CopyStatus.Discarded;
-        StockMovement movement = Exit(library, reason, target, request.Notes, leaving);
+        StockMovement movement = Exit(library.Id, reason, target, request.Notes, leaving, new Dictionary<long, long>());
         await db.SaveChangesAsync(cancellationToken);
         return new(
             movement.Id,
@@ -157,6 +157,15 @@ public sealed class StockMovementService(
             movement.Notes,
             movement.CreatedAt,
             [.. leaving.Select(copy => new StockExitCopyResponse(copy.Id, copy.BookId, copy.Iteration, target))]);
+    }
+
+    // Not saved: the loan's resolution saves it with its own changes
+    internal async Task RegisterLoanExitAsync(
+        long libraryId, MovementReason reason, IReadOnlyDictionary<long, long> loanLineByCopy, string? notes, CancellationToken cancellationToken)
+    {
+        List<Copy> leaving = await copies.FindInLibraryAsync(libraryId, [.. loanLineByCopy.Keys], cancellationToken);
+        CopyStatus target = reason == MovementReason.Loss ? CopyStatus.Lost : CopyStatus.Discarded;
+        Exit(libraryId, reason, target, notes, leaving, loanLineByCopy);
     }
 
     // The copies leave the origin and new ones, numbered there, enter the destination's default shelf
@@ -177,8 +186,8 @@ public sealed class StockMovementService(
         Shelf shelf = await ShelfAsync(destinationId, null, [], cancellationToken);
 
         List<Copy> originals = await copies.FindInLibraryAsync(libraryId, request.CopyIds!, cancellationToken);
-        StockMovement exit = Exit(origin, MovementReason.Transfer, CopyStatus.Transferred, request.Notes, originals);
-        StockMovement entry = Movement(destination, MovementType.Entry, MovementReason.Transfer, request.Notes);
+        StockMovement exit = Exit(origin.Id, MovementReason.Transfer, CopyStatus.Transferred, request.Notes, originals, new Dictionary<long, long>());
+        StockMovement entry = Movement(destination.Id, MovementType.Entry, MovementReason.Transfer, request.Notes);
         Dictionary<long, int> next = [];
         foreach (Copy original in originals)
         {
@@ -234,25 +243,30 @@ public sealed class StockMovementService(
         return (last ?? 0) + 1;
     }
 
-    private StockMovement Movement(Library library, MovementType type, MovementReason reason, string? notes)
+    private StockMovement Movement(long libraryId, MovementType type, MovementReason reason, string? notes)
     {
-        StockMovement movement = new() { LibraryId = library.Id, Type = type, Reason = reason, SignedById = current.Id, Notes = notes };
+        StockMovement movement = new() { LibraryId = libraryId, Type = type, Reason = reason, SignedById = current.Id, Notes = notes };
         db.StockMovements.Add(movement);
         return movement;
     }
 
-    // A lost copy can still be discarded once given up
-    private StockMovement Exit(Library library, MovementReason reason, CopyStatus target, string? notes, List<Copy> leaving)
+    // A lost copy can still be discarded once given up. A loan's exits take copies on loan instead,
+    // and each line keeps the loan line behind it.
+    private StockMovement Exit(
+        long libraryId, MovementReason reason, CopyStatus target, string? notes, List<Copy> leaving, IReadOnlyDictionary<long, long> loanLineByCopy)
     {
-        if (leaving.FirstOrDefault(copy => !(copy.Status == CopyStatus.Available || (copy.Status == CopyStatus.Lost && target == CopyStatus.Discarded))) is Copy stuck)
+        bool CanLeave(Copy copy) => loanLineByCopy.Count > 0
+            ? copy.Status == CopyStatus.OnLoan
+            : copy.Status == CopyStatus.Available || (copy.Status == CopyStatus.Lost && target == CopyStatus.Discarded);
+        if (leaving.FirstOrDefault(copy => !CanLeave(copy)) is Copy stuck)
         {
             throw new BadRequestException($"Copy {stuck.Id} is {stuck.Status} and cannot become {target}");
         }
-        StockMovement movement = Movement(library, MovementType.Exit, reason, notes);
+        StockMovement movement = Movement(libraryId, MovementType.Exit, reason, notes);
         foreach (Copy copy in leaving)
         {
             copy.Status = target;
-            movement.Lines.Add(new() { Copy = copy });
+            movement.Lines.Add(new() { Copy = copy, LoanLineId = loanLineByCopy.TryGetValue(copy.Id, out long line) ? line : null });
         }
         return movement;
     }

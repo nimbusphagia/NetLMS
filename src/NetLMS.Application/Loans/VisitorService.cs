@@ -6,30 +6,79 @@ using NetLMS.Domain.Loans;
 
 namespace NetLMS.Application.Loans;
 
-public sealed class VisitorService(IAppDbContext db, VisitorRuleService rules)
+public sealed class VisitorService(IAppDbContext db, TimeProvider time, VisitorRuleService rules)
 {
     private static readonly SortFields<Visitor> Sort = new SortFields<Visitor>()
         .Add("id", visitor => visitor.Id)
         .Add("name", visitor => visitor.Name);
 
+    // With a library, each one carries the copies ever lent to them there. Only this page's visitors,
+    // already the institution's, are counted, so another institution's library just counts none.
     public async Task<PagedResponse<VisitorResponse>> FindAllAsync(
-        long institutionId, VisitorFilter filter, PageRequest page, CancellationToken cancellationToken)
+        long institutionId, VisitorFilter filter, long? loansLibraryId, PageRequest page, CancellationToken cancellationToken)
     {
-        IQueryable<Visitor> query = WithRules(db.Visitors)
-            .Where(visitor => visitor.InstitutionId == institutionId && visitor.Active == filter.Active)
-            .Where(visitor => filter.RoleId == null || visitor.RoleId == filter.RoleId)
-            .Where(visitor => filter.GradeId == null || visitor.GradeId == filter.GradeId);
-        if (filter.Search is string search)
-        {
-            query = query.Where(visitor => visitor.Name.Contains(search));
-        }
-        PagedResponse<Visitor> visitors = await query.SortBy(page, Sort, "name", "id").ToPageAsync(page, cancellationToken);
-        return visitors.Map(visitor => visitor.ToResponse());
+        DateTimeOffset now = time.GetUtcNow();
+        PagedResponse<Visitor> visitors = await WithRules(Matching(institutionId, filter, now))
+            .SortBy(page, Sort, "name", "id")
+            .ToPageAsync(page, cancellationToken);
+        long[] ids = [.. visitors.Content.Select(visitor => visitor.Id)];
+        Dictionary<long, Reputation> reputations = await db.VisitorStats(now)
+            .Where(stats => stats.InstitutionId == institutionId && ids.Contains(stats.VisitorId))
+            .ToDictionaryAsync(stats => stats.VisitorId, stats => stats.Reputation, cancellationToken);
+        Dictionary<long, long> copies = loansLibraryId is long libraryId
+            ? await db.LoanLines
+                .Where(line => line.Loan.LibraryId == libraryId && ids.Contains(line.Loan.LoanedToId))
+                .GroupBy(line => line.Loan.LoanedToId)
+                .Select(lines => new { VisitorId = lines.Key, Count = lines.LongCount() })
+                .ToDictionaryAsync(count => count.VisitorId, count => count.Count, cancellationToken)
+            : [];
+        return visitors.Map(visitor => visitor.ToResponse(
+            reputations[visitor.Id], loansLibraryId is null ? null : copies.GetValueOrDefault(visitor.Id)));
     }
 
-    public async Task<VisitorResponse> FindOneAsync(long institutionId, long id, CancellationToken cancellationToken)
+    // The whole filtered list, not just a page of it
+    public async Task<VisitorCountResponse> SummarizeAsync(long institutionId, VisitorFilter filter, CancellationToken cancellationToken)
     {
-        return (await FindAsync(institutionId, id, cancellationToken)).ToResponse();
+        DateTimeOffset now = time.GetUtcNow();
+        IQueryable<Visitor> matching = Matching(institutionId, filter, now);
+        IQueryable<VisitorStats> stats = db.VisitorStats(now)
+            .Where(stats => stats.InstitutionId == institutionId && matching.Any(visitor => visitor.Id == stats.VisitorId));
+        Dictionary<Reputation, long> byReputation = await stats
+            .GroupBy(stats => stats.Reputation)
+            .Select(group => new { Reputation = group.Key, Count = group.LongCount() })
+            .ToDictionaryAsync(count => count.Reputation, count => count.Count, cancellationToken);
+        return new(
+            await matching.LongCountAsync(cancellationToken),
+            Enum.GetValues<Reputation>().ToDictionary(reputation => reputation, byReputation.GetValueOrDefault),
+            await stats.LongCountAsync(stats => stats.IncidentPoints > 0, cancellationToken),
+            await stats.LongCountAsync(stats => stats.OverdueLoans > 0, cancellationToken));
+    }
+
+    public async Task<VisitorDetailResponse> FindOneAsync(long institutionId, long id, CancellationToken cancellationToken)
+    {
+        Visitor visitor = await FindAsync(institutionId, id, cancellationToken);
+        DateTimeOffset now = time.GetUtcNow();
+        List<ReputationHistoryResponse> history = await db.VisitorHistoryByLibrary(now)
+            .Where(history => history.InstitutionId == institutionId && history.VisitorId == id)
+            .OrderBy(history => history.Library == null)
+            .ThenBy(history => history.Library!.Name)
+            .Select(history => new ReputationHistoryResponse(
+                history.Library == null ? null : new LibraryRef(history.Library.Id, history.Library.Name),
+                history.Resolved,
+                history.Late,
+                history.Damaged,
+                history.Lost,
+                history.IncidentPoints))
+            .ToListAsync(cancellationToken);
+        return new(
+            visitor.Id,
+            visitor.Name,
+            visitor.Role.ToResponse(),
+            visitor.Grade?.ToResponse(),
+            visitor.Active,
+            await ReputationOfAsync(institutionId, id, cancellationToken),
+            history,
+            await OpenLoansAsync(id, now, cancellationToken));
     }
 
     public async Task<VisitorResponse> CreateAsync(long institutionId, VisitorRequest request, CancellationToken cancellationToken)
@@ -38,7 +87,7 @@ public sealed class VisitorService(IAppDbContext db, VisitorRuleService rules)
         await ApplyAsync(visitor, request, cancellationToken);
         db.Visitors.Add(visitor);
         await db.SaveChangesAsync(cancellationToken);
-        return visitor.ToResponse();
+        return await ToResponseAsync(visitor, cancellationToken);
     }
 
     public async Task<VisitorResponse> EditAsync(long institutionId, long id, VisitorRequest request, CancellationToken cancellationToken)
@@ -46,16 +95,73 @@ public sealed class VisitorService(IAppDbContext db, VisitorRuleService rules)
         Visitor visitor = await FindAsync(institutionId, id, cancellationToken);
         await ApplyAsync(visitor, request, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        return visitor.ToResponse();
+        return await ToResponseAsync(visitor, cancellationToken);
     }
 
     public async Task<VisitorResponse> SetActiveAsync(long institutionId, long id, bool active, CancellationToken cancellationToken)
     {
         Visitor visitor = await FindAsync(institutionId, id, cancellationToken);
+        if (!active && await db.LoanLines.AnyAsync(line => line.Loan.LoanedToId == id && line.ResolvedAt == null, cancellationToken))
+        {
+            throw new ConflictException(ErrorCodes.VisitorHasOpenLoans, "This visitor still has copies on loan; resolve them before deactivating");
+        }
         visitor.Active = active;
         await RequireNameAvailableAsync(visitor, cancellationToken);
         await db.SaveChangesAsync(cancellationToken);
-        return visitor.ToResponse();
+        return await ToResponseAsync(visitor, cancellationToken);
+    }
+
+    internal async Task<Reputation> ReputationOfAsync(long institutionId, long visitorId, CancellationToken cancellationToken)
+    {
+        return await db.VisitorStats(time.GetUtcNow())
+            .Where(stats => stats.InstitutionId == institutionId && stats.VisitorId == visitorId)
+            .Select(stats => stats.Reputation)
+            .FirstAsync(cancellationToken);
+    }
+
+    internal Task<List<OpenLoansResponse>> OpenLoansAsync(long visitorId, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        return db.VisitorOpenLoansByLibrary(now)
+            .Where(open => open.VisitorId == visitorId)
+            .OrderBy(open => open.Library.Name)
+            .Select(open => new OpenLoansResponse(new LibraryRef(open.Library.Id, open.Library.Name), open.Open, open.Overdue, open.Blocking))
+            .ToListAsync(cancellationToken);
+    }
+
+    private IQueryable<Visitor> Matching(long institutionId, VisitorFilter filter, DateTimeOffset now)
+    {
+        IQueryable<Visitor> query = db.Visitors
+            .Where(visitor => visitor.InstitutionId == institutionId && visitor.Active == filter.Active)
+            .Where(visitor => filter.RoleId == null || visitor.RoleId == filter.RoleId)
+            .Where(visitor => filter.GradeId == null || visitor.GradeId == filter.GradeId);
+        if (filter.Search is string search)
+        {
+            query = query.Where(visitor => visitor.Name.Contains(search));
+        }
+        if (filter.Reputation is not { Length: > 0 } && filter.HasIncidents is null && filter.HasOverdueLoans is null)
+        {
+            return query;
+        }
+        // A constant institution lets the functions filter before they aggregate
+        IQueryable<VisitorStats> stats = db.VisitorStats(now).Where(stats => stats.InstitutionId == institutionId);
+        if (filter.Reputation is { Length: > 0 } reputations)
+        {
+            stats = stats.Where(stats => reputations.Contains(stats.Reputation));
+        }
+        if (filter.HasIncidents is bool incidents)
+        {
+            stats = incidents ? stats.Where(stats => stats.IncidentPoints > 0) : stats.Where(stats => stats.IncidentPoints == 0);
+        }
+        if (filter.HasOverdueLoans is bool overdue)
+        {
+            stats = overdue ? stats.Where(stats => stats.OverdueLoans > 0) : stats.Where(stats => stats.OverdueLoans == 0);
+        }
+        return query.Where(visitor => stats.Any(stats => stats.VisitorId == visitor.Id));
+    }
+
+    private async Task<VisitorResponse> ToResponseAsync(Visitor visitor, CancellationToken cancellationToken)
+    {
+        return visitor.ToResponse(await ReputationOfAsync(visitor.InstitutionId, visitor.Id, cancellationToken));
     }
 
     private async Task ApplyAsync(Visitor visitor, VisitorRequest request, CancellationToken cancellationToken)

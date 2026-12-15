@@ -18,6 +18,7 @@ internal sealed class VisitorIncidentConfiguration : IEntityTypeConfiguration<Vi
         builder.HasOne(incident => incident.Library).WithMany()
             .HasForeignKey(incident => new { incident.InstitutionId, incident.LibraryId })
             .HasPrincipalKey(library => new { library.InstitutionId, library.Id });
+        builder.HasOne(incident => incident.LoanLine).WithMany().HasForeignKey(incident => incident.LoanLineId);
         builder.HasOne(incident => incident.RecordedBy).WithMany().HasForeignKey(incident => incident.RecordedById);
         builder.HasIndex(incident => new { incident.VisitorId, incident.CreatedAt });
     }

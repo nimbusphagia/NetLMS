@@ -32,10 +32,13 @@ public static class DependencyInjection
         services.AddScoped<ShelfService>();
         services.AddScoped<CopyService>();
         services.AddScoped<StockMovementService>();
+        services.AddScoped<IInventoryApi, InventoryApi>();
         services.AddScoped<ILoanApi, LoanApi>();
         services.AddScoped<VisitorRuleService>();
         services.AddScoped<VisitorService>();
         services.AddScoped<IncidentService>();
+        services.AddScoped<LoanService>();
+        services.AddScoped<ActivityService>();
         return services;
     }
 }

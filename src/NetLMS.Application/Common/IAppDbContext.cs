@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using NetLMS.Domain.Accounts;
 using NetLMS.Domain.Catalog;
@@ -54,7 +55,20 @@ public interface IAppDbContext
 
     DbSet<VisitorIncident> VisitorIncidents { get; }
 
+    DbSet<Loan> Loans { get; }
+
+    DbSet<LoanLine> LoanLines { get; }
+
+    // The reputation and the loans out depend on the time, so they are functions of it rather than views
+    IQueryable<VisitorStats> VisitorStats(DateTimeOffset now);
+
+    IQueryable<VisitorLibraryHistory> VisitorHistoryByLibrary(DateTimeOffset now);
+
+    IQueryable<VisitorOpenLoans> VisitorOpenLoansByLibrary(DateTimeOffset now);
+
     DatabaseFacade Database { get; }
+
+    EntityEntry<TEntity> Entry<TEntity>(TEntity entity) where TEntity : class;
 
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 }

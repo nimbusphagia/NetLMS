@@ -17,6 +17,10 @@ public static class ErrorCodes
     public const string RequiresAdmin = "REQUIRES_ADMIN";
     public const string RequiresOwner = "REQUIRES_OWNER";
 
+    public const string OverdueLoans = "OVERDUE_LOANS";
+    public const string LoanLimitExceeded = "LOAN_LIMIT_EXCEEDED";
+    public const string VisitorHasOpenLoans = "VISITOR_HAS_OPEN_LOANS";
+
     public static string ForStatus(int status)
     {
         return status switch
