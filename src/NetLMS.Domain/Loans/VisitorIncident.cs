@@ -13,6 +13,10 @@ public sealed class VisitorIncident : Entity
 
     public VisitorIncidentType Type { get; init; } = null!;
 
+    public long? LoanLineId { get; private set; }
+
+    public LoanLine? LoanLine { get; init; }
+
     // Where it happened; null counts for the whole institution
     public long? LibraryId { get; private set; }
 

@@ -22,8 +22,8 @@ public sealed record IncidentTypeRequest(string? Name, int? Weight, bool Serious
 
 public sealed record IncidentTypeResponse(long Id, string Name, int Weight, bool Serious, bool Active);
 
-// Without a library, the incident counts for the whole institution
-public sealed record IncidentRequest(long? TypeId, long? LibraryId, string? Notes)
+// The library is the loan's when there is one; without either, the incident counts for the whole institution
+public sealed record IncidentRequest(long? TypeId, long? LoanLineId, long? LibraryId, string? Notes)
 {
     public string? Notes { get; } = Notes.TrimToNull();
 }
@@ -31,7 +31,7 @@ public sealed record IncidentRequest(long? TypeId, long? LibraryId, string? Note
 public sealed record LibraryRef(long Id, string Name);
 
 public sealed record IncidentResponse(
-    long Id, IncidentTypeResponse Type, LibraryRef? Library, long RecordedById, string RecordedByName, string? Notes, DateTimeOffset CreatedAt);
+    long Id, IncidentTypeResponse Type, long? LoanLineId, LibraryRef? Library, long RecordedById, string RecordedByName, string? Notes, DateTimeOffset CreatedAt);
 
 public static class IncidentMappings
 {
@@ -45,6 +45,7 @@ public static class IncidentMappings
         return new(
             incident.Id,
             incident.Type.ToResponse(),
+            incident.LoanLineId,
             incident.Library?.ToRef(),
             incident.RecordedById,
             incident.RecordedBy.FullName,

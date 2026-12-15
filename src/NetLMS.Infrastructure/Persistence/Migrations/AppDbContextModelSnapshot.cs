@@ -969,6 +969,9 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("datetimeoffset");
 
+                    b.Property<long?>("LoanLineId")
+                        .HasColumnType("bigint");
+
                     b.Property<long>("MovementId")
                         .HasColumnType("bigint");
 
@@ -988,6 +991,8 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("CopyId");
 
+                    b.HasIndex("LoanLineId");
+
                     b.HasIndex("RecoveredLineId")
                         .IsUnique()
                         .HasFilter("[RecoveredLineId] IS NOT NULL");
@@ -996,6 +1001,113 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.ToTable("StockMovementLines", (string)null);
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.Loan", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<DateTimeOffset>("ExpiresBy")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long>("LibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("LoanedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("LoanedToId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Notes")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("LoanedById");
+
+                    b.HasIndex("LoanedToId");
+
+                    b.HasIndex("LibraryId", "CreatedAt");
+
+                    b.ToTable("Loans", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Loans_ExpiresBy", "[ExpiresBy] > [CreatedAt]");
+                        });
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.LoanLine", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<long>("CopyId")
+                        .HasColumnType("bigint");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<int?>("DaysLate")
+                        .HasColumnType("int");
+
+                    b.Property<long>("LoanId")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Outcome")
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<DateTimeOffset?>("ResolvedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.Property<long?>("ResolvedById")
+                        .HasColumnType("bigint");
+
+                    b.Property<byte[]>("RowVersion")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .ValueGeneratedOnAddOrUpdate()
+                        .HasColumnType("rowversion");
+
+                    b.Property<DateTimeOffset>("UpdatedAt")
+                        .HasColumnType("datetimeoffset");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("ResolvedById");
+
+                    b.HasIndex("LoanId", "CopyId")
+                        .IsUnique();
+
+                    b.HasIndex(new[] { "CopyId" }, "UX_LoanLines_OpenCopy")
+                        .IsUnique()
+                        .HasFilter("[ResolvedAt] IS NULL");
+
+                    b.ToTable("LoanLines", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_LoanLines_DaysLate", "[DaysLate] >= 0");
+
+                            t.HasCheckConstraint("CK_LoanLines_Resolution", "([ResolvedAt] IS NULL AND [ResolvedById] IS NULL AND [Outcome] IS NULL AND [DaysLate] IS NULL) OR ([ResolvedAt] IS NOT NULL AND [ResolvedById] IS NOT NULL AND [Outcome] IS NOT NULL AND [DaysLate] IS NOT NULL)");
+                        });
                 });
 
             modelBuilder.Entity("NetLMS.Domain.Loans.SchoolGrade", b =>
@@ -1110,6 +1222,9 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                     b.Property<long?>("LibraryId")
                         .HasColumnType("bigint");
 
+                    b.Property<long?>("LoanLineId")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("Notes")
                         .HasColumnType("nvarchar(max)");
 
@@ -1132,6 +1247,8 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                         .HasColumnType("bigint");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("LoanLineId");
 
                     b.HasIndex("RecordedById");
 
@@ -1192,6 +1309,65 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                         {
                             t.HasCheckConstraint("CK_VisitorIncidentTypes_Weight", "[Weight] > 0");
                         });
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorLibraryHistory", b =>
+                {
+                    b.Property<long>("Damaged")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("IncidentPoints")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Late")
+                        .HasColumnType("bigint");
+
+                    b.Property<long?>("LibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Lost")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Resolved")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("SeriousIncidents")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("VisitorId")
+                        .HasColumnType("bigint");
+
+                    b.HasIndex("LibraryId");
+
+                    b.ToTable((string)null);
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorOpenLoans", b =>
+                {
+                    b.Property<long>("Blocking")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("LibraryId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Open")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("Overdue")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("VisitorId")
+                        .HasColumnType("bigint");
+
+                    b.HasIndex("LibraryId");
+
+                    b.ToTable((string)null);
                 });
 
             modelBuilder.Entity("NetLMS.Domain.Loans.VisitorRole", b =>
@@ -1255,6 +1431,28 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
 
                             t.HasCheckConstraint("CK_VisitorRoles_OverdueBlockThreshold", "[OverdueBlockThreshold] > 0");
                         });
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorStats", b =>
+                {
+                    b.Property<long>("IncidentPoints")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("InstitutionId")
+                        .HasColumnType("bigint");
+
+                    b.Property<long>("OverdueLoans")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("Reputation")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("nvarchar(32)");
+
+                    b.Property<long>("VisitorId")
+                        .HasColumnType("bigint");
+
+                    b.ToTable((string)null);
                 });
 
             modelBuilder.Entity("NetLMS.Domain.Organizations.Institution", b =>
@@ -1707,6 +1905,11 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
+                    b.HasOne("NetLMS.Domain.Loans.LoanLine", null)
+                        .WithMany()
+                        .HasForeignKey("LoanLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NetLMS.Domain.Inventory.StockMovement", "Movement")
                         .WithMany("Lines")
                         .HasForeignKey("MovementId")
@@ -1721,6 +1924,59 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                     b.Navigation("Copy");
 
                     b.Navigation("Movement");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.Loan", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Inventory.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Accounts.Account", "LoanedBy")
+                        .WithMany()
+                        .HasForeignKey("LoanedById")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Loans.Visitor", "LoanedTo")
+                        .WithMany()
+                        .HasForeignKey("LoanedToId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Library");
+
+                    b.Navigation("LoanedBy");
+
+                    b.Navigation("LoanedTo");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.LoanLine", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Inventory.Copy", "Copy")
+                        .WithMany()
+                        .HasForeignKey("CopyId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Loans.Loan", "Loan")
+                        .WithMany("Lines")
+                        .HasForeignKey("LoanId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("NetLMS.Domain.Accounts.Account", "ResolvedBy")
+                        .WithMany()
+                        .HasForeignKey("ResolvedById")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Copy");
+
+                    b.Navigation("Loan");
+
+                    b.Navigation("ResolvedBy");
                 });
 
             modelBuilder.Entity("NetLMS.Domain.Loans.SchoolGrade", b =>
@@ -1764,6 +2020,11 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("NetLMS.Domain.Loans.VisitorIncident", b =>
                 {
+                    b.HasOne("NetLMS.Domain.Loans.LoanLine", "LoanLine")
+                        .WithMany()
+                        .HasForeignKey("LoanLineId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("NetLMS.Domain.Accounts.Account", "RecordedBy")
                         .WithMany()
                         .HasForeignKey("RecordedById")
@@ -1792,6 +2053,8 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
 
                     b.Navigation("Library");
 
+                    b.Navigation("LoanLine");
+
                     b.Navigation("RecordedBy");
 
                     b.Navigation("Type");
@@ -1804,6 +2067,27 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                         .HasForeignKey("InstitutionId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorLibraryHistory", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Inventory.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.Navigation("Library");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.VisitorOpenLoans", b =>
+                {
+                    b.HasOne("NetLMS.Domain.Inventory.Library", "Library")
+                        .WithMany()
+                        .HasForeignKey("LibraryId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("Library");
                 });
 
             modelBuilder.Entity("NetLMS.Domain.Loans.VisitorRole", b =>
@@ -1831,6 +2115,11 @@ namespace NetLMS.Infrastructure.Persistence.Migrations
                 });
 
             modelBuilder.Entity("NetLMS.Domain.Inventory.StockMovement", b =>
+                {
+                    b.Navigation("Lines");
+                });
+
+            modelBuilder.Entity("NetLMS.Domain.Loans.Loan", b =>
                 {
                     b.Navigation("Lines");
                 });

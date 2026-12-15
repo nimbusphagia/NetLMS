@@ -60,13 +60,30 @@ public sealed class IncidentService(IAppDbContext db, ICurrentAccount current)
         {
             throw new ConflictException("This incident type is inactive");
         }
-        Library? library = request.LibraryId is long libraryId
+        LoanLine? line = request.LoanLineId is long lineId
+            ? await db.LoanLines.Include(line => line.Loan.Library).FirstOrDefaultAsync(line => line.Id == lineId && line.Loan.LoanedToId == visitorId, cancellationToken)
+                ?? throw new NotFoundException("Loan line not found for this visitor")
+            : null;
+        Library? library = line?.Loan.Library ?? (request.LibraryId is long libraryId
             ? await db.Libraries.FirstOrDefaultAsync(library => library.Id == libraryId && library.InstitutionId == institutionId, cancellationToken)
                 ?? throw new NotFoundException("Library not found")
-            : null;
+            : null);
+        if (request.LibraryId is not null && library!.Id != request.LibraryId)
+        {
+            throw new BadRequestException("The loan line belongs to another library");
+        }
         Account actor = await db.Accounts.FindAsync([current.Id], cancellationToken) ?? throw new NotFoundException("Account not found");
 
-        VisitorIncident incident = new() { InstitutionId = institutionId, VisitorId = visitorId, Type = type, Library = library, RecordedBy = actor, Notes = request.Notes };
+        VisitorIncident incident = new()
+        {
+            InstitutionId = institutionId,
+            VisitorId = visitorId,
+            Type = type,
+            LoanLine = line,
+            Library = library,
+            RecordedBy = actor,
+            Notes = request.Notes,
+        };
         db.VisitorIncidents.Add(incident);
         await db.SaveChangesAsync(cancellationToken);
         return incident.ToResponse();

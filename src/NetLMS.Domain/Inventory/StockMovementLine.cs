@@ -10,6 +10,9 @@ public sealed class StockMovementLine : Entity
 
     public Copy Copy { get; init; } = null!;
 
+    // The loan line whose outcome caused this exit; such exits count as returns, not as exits
+    public long? LoanLineId { get; init; }
+
     // The LOSS exit line a RECOVERY entry undoes
     public long? RecoveredLineId { get; init; }
 }
