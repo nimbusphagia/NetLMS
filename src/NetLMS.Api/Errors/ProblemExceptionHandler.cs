@@ -40,6 +40,7 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, I
         return exception switch
         {
             BadRequestException => 400,
+            UnauthorizedException => 401,
             ForbiddenException => 403,
             NotFoundException => 404,
             ConflictException => 409,

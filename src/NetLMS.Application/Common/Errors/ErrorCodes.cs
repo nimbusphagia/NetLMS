@@ -12,6 +12,11 @@ public static class ErrorCodes
     public const string ConcurrentModification = "CONCURRENT_MODIFICATION";
     public const string InternalError = "INTERNAL_ERROR";
 
+    public const string CsrfInvalid = "CSRF_INVALID";
+    public const string PasswordChangeRequired = "PASSWORD_CHANGE_REQUIRED";
+    public const string RequiresAdmin = "REQUIRES_ADMIN";
+    public const string RequiresOwner = "REQUIRES_OWNER";
+
     public static string ForStatus(int status)
     {
         return status switch
@@ -24,5 +29,11 @@ public static class ErrorCodes
             500 => InternalError,
             _ => $"HTTP_{status}",
         };
+    }
+
+    // REQUIRES_STAFF, REQUIRES_LIBRARIAN, ...
+    public static string Requires(string role)
+    {
+        return $"REQUIRES_{role.ToUpperInvariant()}";
     }
 }
