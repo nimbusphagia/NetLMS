@@ -1,11 +1,16 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Diagnostics.HealthChecks;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Diagnostics.HealthChecks;
+using NetLMS.Api.Authorization;
 using NetLMS.Api.Errors;
 using NetLMS.Api.Serialization;
 using NetLMS.Application;
+using NetLMS.Application.Accounts;
 using NetLMS.Application.Common.Errors;
 using NetLMS.Infrastructure;
 using NetLMS.Infrastructure.Persistence;
@@ -22,10 +27,19 @@ builder.Services.AddSerilog((services, logger) => logger
 builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
+builder.Services.Configure<OwnerOptions>(builder.Configuration.GetSection(OwnerOptions.Section));
+
+builder.Services.AddScoped<ICurrentAccount, CurrentAccount>();
+builder.Services.AddAuthorizationBuilder()
+    .SetFallbackPolicy(new AuthorizationPolicyBuilder().RequireAuthenticatedUser().Build())
+    .Services.Configure<AuthorizationOptions>(options => options.AddRolePolicies());
+builder.Services.AddSingleton<IAuthorizationMiddlewareResultHandler, ProblemAuthorizationResultHandler>();
+builder.Services.AddAntiforgery(options => options.HeaderName = Csrf.Header);
 
 builder.Services
     .AddControllers(options =>
     {
+        options.Filters.Add<Csrf.Filter>();
         options.Filters.Add<ValidationFilter>();
         options.ModelBinderProviders.Insert(0, new SnakeCaseEnumModelBinder.Provider());
         // Missing fields are the validators' to report, with their own messages
@@ -56,16 +70,29 @@ var app = builder.Build();
 await using (var scope = app.Services.CreateAsyncScope())
 {
     await scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.MigrateAsync();
+    await scope.ServiceProvider.GetRequiredService<OwnerInitializer>().RunAsync(CancellationToken.None);
 }
 
+// Outside the exception handler, to log the status the client gets
+app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
-app.UseSerilogRequestLogging();
+app.UseCsrfCookie();
 
-app.MapOpenApi();
-app.MapScalarApiReference();
+app.UseAuthentication();
+app.UseMiddleware<PasswordChangeMiddleware>();
+app.UseMiddleware<ScopeMiddleware>();
+app.UseAuthorization();
+
+app.MapOpenApi().AllowAnonymous();
+app.MapScalarApiReference().AllowAnonymous();
 app.MapControllers();
-app.MapHealthChecks("/health");
+app.MapHealthChecks("/health").AllowAnonymous();
+// The path and body of SpringLMS's health, which the uptime ping calls
+app.MapHealthChecks("/actuator/health", new HealthCheckOptions
+{
+    ResponseWriter = (context, report) => context.Response.WriteAsJsonAsync(new { status = report.Status == HealthStatus.Healthy ? "UP" : "DOWN" }),
+}).AllowAnonymous();
 
 app.Run();
 

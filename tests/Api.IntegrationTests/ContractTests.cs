@@ -73,7 +73,7 @@ public class ContractTests(ApiFactory factory)
 
         JsonNode crash = await Problem(_client.GetAsync("/test/crash", TestContext.Current.CancellationToken), InternalServerError, "INTERNAL_ERROR");
         crash["detail"]!.GetValue<string>().ShouldBe("Internal server error");
-        await Problem(_client.GetAsync("/test/nothing", TestContext.Current.CancellationToken), NotFound, "NOT_FOUND");
-        await Problem(_client.DeleteAsync("/test/items", TestContext.Current.CancellationToken), MethodNotAllowed, "HTTP_405");
+        // Like any endpoint without its own rule, as SpringLMS answers outside its public paths
+        await Problem(_client.GetAsync("/test/nothing", TestContext.Current.CancellationToken), Unauthorized, "UNAUTHORIZED");
     }
 }

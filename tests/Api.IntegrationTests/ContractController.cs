@@ -1,4 +1,5 @@
 using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using NetLMS.Application.Common.Errors;
 using NetLMS.Application.Common.Paging;
@@ -8,6 +9,8 @@ namespace Api.IntegrationTests;
 // Endpoints that exist only in these tests, to check the JSON the client relies on before real ones exist
 [ApiController]
 [Route("test")]
+[AllowAnonymous]
+[IgnoreAntiforgeryToken]
 public sealed class ContractController(TimeProvider time) : ControllerBase
 {
     public enum ItemKind
