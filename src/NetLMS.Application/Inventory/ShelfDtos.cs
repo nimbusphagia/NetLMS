@@ -11,7 +11,7 @@ public sealed record ShelfRequest(string? Name, string? Description)
     public string? Description { get; } = Description.TrimToNull();
 }
 
-// Q matches the title; without a status, the copies on the shelf
+// Q matches the title or the stuck label; without a status, the copies on the shelf
 public sealed record ShelfCopyFilter(string? Q, bool? Damaged, CopyStatus[]? Status)
 {
     public string? Q { get; } = Q.TrimToNull();

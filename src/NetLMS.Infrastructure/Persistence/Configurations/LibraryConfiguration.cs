@@ -11,6 +11,7 @@ internal sealed class LibraryConfiguration : IEntityTypeConfiguration<Library>
     {
         builder.Property(library => library.Name).HasMaxLength(255);
         builder.HasOne<Institution>().WithMany().HasForeignKey(library => library.InstitutionId);
+        builder.HasOne(library => library.LabelScheme).WithMany().HasForeignKey(library => library.LabelSchemeId);
         builder.HasIndex(library => new { library.InstitutionId, library.Name }).IsUnique();
     }
 }

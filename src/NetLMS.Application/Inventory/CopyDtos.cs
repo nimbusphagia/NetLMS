@@ -6,8 +6,9 @@ using NetLMS.Domain.Inventory;
 namespace NetLMS.Application.Inventory;
 
 // Status takes any of several; without one, the copies still in the inventory, like a shelf's.
-// Q matches the title.
-public sealed record CopyFilter(long? BookId, long? ShelfId, CopyStatus[]? Status, string? Q)
+// LabelState takes any of several too; without one, any state. Q matches the title or the stuck
+// label, like a shelf's.
+public sealed record CopyFilter(long? BookId, long? ShelfId, CopyStatus[]? Status, LabelState[]? LabelState, string? Q)
 {
     public string? Q { get; } = Q.TrimToNull();
 }
@@ -29,7 +30,8 @@ public sealed record CopyResponse(
     long ShelfId,
     string ShelfName,
     CopyStatus Status,
-    DateTimeOffset? DamagedAt);
+    DateTimeOffset? DamagedAt,
+    CopyLabelResponse Label);
 
 public sealed record CopyConditionEventResponse(
     long Id, CopyConditionEventType Type, string? Reason, long ActorId, string ActorName, DateTimeOffset CreatedAt);
@@ -37,9 +39,9 @@ public sealed record CopyConditionEventResponse(
 public static class CopyMappings
 {
     // Needs the copy's book and shelf loaded
-    public static CopyResponse ToResponse(this Copy copy)
+    public static CopyResponse ToResponse(this Copy copy, CopyLabelResponse label)
     {
-        return new(copy.Id, copy.LibraryId, copy.BookId, copy.Book.Title, copy.Book.Isbn, copy.Iteration, copy.ShelfId, copy.Shelf.Name, copy.Status, copy.DamagedAt);
+        return new(copy.Id, copy.LibraryId, copy.BookId, copy.Book.Title, copy.Book.Isbn, copy.Iteration, copy.ShelfId, copy.Shelf.Name, copy.Status, copy.DamagedAt, label);
     }
 
     internal static IQueryable<Copy> WithDetail(this IQueryable<Copy> copies)

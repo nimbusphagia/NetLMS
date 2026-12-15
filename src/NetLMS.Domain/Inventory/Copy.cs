@@ -28,12 +28,31 @@ public sealed class Copy : Entity
     // The copy in the origin library this one was transferred from
     public long? TransferredFromId { get; init; }
 
+    // The label stuck on it; its state comes from comparing it with the book's pattern
+    public string? PlacedText { get; private set; }
+
+    public DateTimeOffset? PlacedAt { get; private set; }
+
+    public long? PlacedById { get; private set; }
+
     public bool IsDamaged => DamagedAt is not null;
 
     public void MarkDamaged(DateTimeOffset at, long byId)
     {
         DamagedAt = at;
         DamagedById = byId;
+    }
+
+    public void Place(string? text, DateTimeOffset? at, long? byId)
+    {
+        PlacedText = text;
+        PlacedAt = at;
+        PlacedById = byId;
+    }
+
+    public void ClearPlaced()
+    {
+        Place(null, null, null);
     }
 
     public void Repair()

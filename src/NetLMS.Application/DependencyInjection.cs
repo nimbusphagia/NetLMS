@@ -19,6 +19,7 @@ public static class DependencyInjection
         services.AddScoped<AccountService>();
         services.AddScoped<OwnerInitializer>();
         services.AddScoped<CatalogAccess>();
+        services.AddScoped<LabelDataPolicy>();
         services.AddScoped<AuthorService>();
         services.AddScoped<PublisherService>();
         services.AddScoped<CollectionService>();
@@ -28,6 +29,8 @@ public static class DependencyInjection
         services.AddScoped<TagService>();
         services.AddScoped<BookService>();
         services.AddScoped<DeweyTagService>();
+        services.AddScoped<LabelService>();
+        services.AddScoped<LabelSchemeService>();
         services.AddScoped<LibraryService>();
         services.AddScoped<ShelfService>();
         services.AddScoped<CopyService>();

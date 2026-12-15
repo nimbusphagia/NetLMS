@@ -18,6 +18,13 @@ public sealed class CopiesController(CopyService copies) : ControllerBase
         return copies.FindAllAsync(libraryId, filter, pageable, cancellationToken);
     }
 
+    // The whole library's copies by label state, not just a page of them
+    [HttpGet("copies/label-summary")]
+    public Task<LabelCountResponse> SummarizeLabels(long libraryId, CancellationToken cancellationToken)
+    {
+        return copies.SummarizeLabelsAsync(libraryId, cancellationToken);
+    }
+
     [HttpGet("copies/{copyId}")]
     public Task<CopyResponse> FindOne(long libraryId, long copyId, CancellationToken cancellationToken)
     {

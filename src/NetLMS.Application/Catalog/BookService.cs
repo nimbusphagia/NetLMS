@@ -8,7 +8,7 @@ using NetLMS.Domain.Inventory;
 
 namespace NetLMS.Application.Catalog;
 
-public sealed class BookService(IAppDbContext db, CatalogAccess access)
+public sealed class BookService(IAppDbContext db, CatalogAccess access, LabelDataPolicy labelData)
 {
     private static readonly SortFields<Book> Sort = new SortFields<Book>()
         .Add("id", book => book.Id)
@@ -35,7 +35,7 @@ public sealed class BookService(IAppDbContext db, CatalogAccess access)
         Dictionary<long, CopyCount> copies = await db.Copies
             .InInstitution(institution, filter.LibraryId)
             .Where(copy => ids.Contains(copy.BookId))
-            .CountOnShelvesByAsync(copy => copy.BookId, cancellationToken);
+            .CountOnShelvesByAsync(db, found => found.Copy.BookId, cancellationToken);
         return books.Map(book => book.ToResponse(copies.GetValueOrDefault(book.Id, CopyCount.None)));
     }
 
@@ -44,7 +44,7 @@ public sealed class BookService(IAppDbContext db, CatalogAccess access)
     {
         IQueryable<Copy> stock = db.Copies.InInstitution(RequireInstitution(institutionId), libraryId);
         long books = await stock.OnShelves().Select(copy => copy.BookId).Distinct().LongCountAsync(cancellationToken);
-        return new(books, await stock.CountOnShelvesAsync(cancellationToken));
+        return new(books, await stock.CountOnShelvesAsync(db, cancellationToken));
     }
 
     public async Task<BookResponse> FindOneAsync(long? institutionId, long id, CancellationToken cancellationToken)
@@ -69,8 +69,10 @@ public sealed class BookService(IAppDbContext db, CatalogAccess access)
     {
         Book book = await FindOwnedAsync(institutionId, id, cancellationToken);
         await RequireUniqueIsbnAsync(book, request.Isbn, cancellationToken);
+        List<LabelPart> changed = ChangedLabelParts(book, request);
+        await labelData.RequireUnlockedAsync([id], changed, cancellationToken);
         await ApplyAsync(book, request, cancellationToken);
-        await db.SaveChangesAsync(cancellationToken);
+        await labelData.SaveAsync(changed.Count > 0 ? [id] : [], cancellationToken);
         return await FindOneAsync(institutionId, id, cancellationToken);
     }
 
@@ -182,6 +184,26 @@ public sealed class BookService(IAppDbContext db, CatalogAccess access)
     }
 
     // References must be visible from the book's own scope
+    private static List<LabelPart> ChangedLabelParts(Book book, BookRequest request)
+    {
+        List<LabelPart> parts = [];
+        void Compare<T>(T current, T requested, LabelPart part)
+        {
+            if (!EqualityComparer<T>.Default.Equals(current, requested))
+            {
+                parts.Add(part);
+            }
+        }
+        Compare(book.Title, request.Title, LabelPart.Title);
+        Compare(book.AuthorId, request.AuthorId, LabelPart.AuthorLetters);
+        Compare(book.CategoryId, request.CategoryId, LabelPart.Category);
+        Compare(book.SubcategoryId, request.SubcategoryId, LabelPart.Subcategory);
+        Compare(book.DeweyNumber, request.DeweyNumber, LabelPart.Dewey);
+        Compare(book.CollectionVolume, request.CollectionVolume, LabelPart.CollectionVolume);
+        Compare(book.SeriesVolume, request.SeriesVolume, LabelPart.SeriesVolume);
+        return parts;
+    }
+
     private async Task ApplyAsync(Book book, BookRequest request, CancellationToken cancellationToken)
     {
         long? scope = book.InstitutionId;

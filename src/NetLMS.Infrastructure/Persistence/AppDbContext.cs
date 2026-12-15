@@ -38,6 +38,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
 
     public DbSet<DeweyTag> DeweyTags => Set<DeweyTag>();
 
+    public DbSet<MalagaEntry> MalagaEntries => Set<MalagaEntry>();
+
     public DbSet<Library> Libraries => Set<Library>();
 
     public DbSet<Shelf> Shelves => Set<Shelf>();
@@ -47,6 +49,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options)
     public DbSet<CopyConditionEvent> CopyConditionEvents => Set<CopyConditionEvent>();
 
     public DbSet<StockMovement> StockMovements => Set<StockMovement>();
+
+    public DbSet<LabelScheme> LabelSchemes => Set<LabelScheme>();
+
+    public DbSet<BookLabel> BookLabels => Set<BookLabel>();
+
+    public DbSet<BookLabelRevision> BookLabelRevisions => Set<BookLabelRevision>();
 
     public DbSet<VisitorRole> VisitorRoles => Set<VisitorRole>();
 
