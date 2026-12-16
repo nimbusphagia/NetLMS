@@ -1,0 +1,24 @@
+name: Demo reset
+
+# Every night, and by hand from the Actions tab, once the repository variable DEMO_RESET is true.
+# Empties the demo's database and loads the seed again, so its dates count back from that day.
+on:
+  schedule:
+    # 03:00 in Lima
+    - cron: "0 8 * * *"
+  workflow_dispatch:
+
+jobs:
+  reset:
+    if: vars.DEMO_RESET == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: dotnet run --project tools/NetLMS.DemoSeed -c Release -- --reset
+        env:
+          ConnectionStrings__Default: ${{ secrets.DEMO_CONNECTION_STRING }}
+          Owner__Password: ${{ secrets.DEMO_OWNER_PASSWORD }}

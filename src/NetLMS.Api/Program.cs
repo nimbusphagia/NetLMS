@@ -7,6 +7,7 @@ using Microsoft.AspNetCore.Mvc.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using NetLMS.Api.Authorization;
+using NetLMS.Api.Demo;
 using NetLMS.Api.Errors;
 using NetLMS.Api.Serialization;
 using NetLMS.Application;
@@ -28,6 +29,12 @@ builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.Configure<OwnerOptions>(builder.Configuration.GetSection(OwnerOptions.Section));
+DemoOptions demo = builder.Configuration.GetSection(DemoOptions.Section).Get<DemoOptions>() ?? new();
+builder.Services.Configure<DemoOptions>(builder.Configuration.GetSection(DemoOptions.Section));
+if (demo.Enabled)
+{
+    builder.Services.AddDemoRateLimits(demo);
+}
 
 builder.Services.AddScoped<ICurrentAccount, CurrentAccount>();
 builder.Services.AddAuthorizationBuilder()
@@ -78,6 +85,11 @@ app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 app.UseCsrfCookie();
+if (demo.Enabled)
+{
+    app.UseRateLimiter();
+    app.UseMiddleware<DemoModeMiddleware>();
+}
 
 app.UseAuthentication();
 app.UseMiddleware<PasswordChangeMiddleware>();

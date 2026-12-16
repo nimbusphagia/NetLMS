@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Options;
+using NetLMS.Api.Demo;
 using NetLMS.Application.Accounts;
 using NetLMS.Application.Common.Errors;
 using NetLMS.Domain.Accounts;
@@ -9,7 +11,7 @@ namespace NetLMS.Api.Controllers;
 
 [ApiController]
 [Route("api/auth")]
-public sealed class AuthController(AccountService accounts, SignInManager<Account> signIn, IConfiguration configuration) : ControllerBase
+public sealed class AuthController(AccountService accounts, SignInManager<Account> signIn, IConfiguration configuration, IOptions<DemoOptions> demo) : ControllerBase
 {
     [HttpPost("login")]
     [AllowAnonymous]
@@ -20,17 +22,26 @@ public sealed class AuthController(AccountService accounts, SignInManager<Accoun
         {
             throw new UnauthorizedException("Bad credentials");
         }
-        // The CSRF token leaving with this response must be bound to the account
-        HttpContext.User = await signIn.CreateUserPrincipalAsync(account);
-        return account.ToMeResponse();
+        return await SignedInAsync(account);
     }
 
-    // Answers as SpringLMS does with the public demo off
+    // The public demo signs every visitor in as one seeded account, with no password asked
     [HttpPost("demo")]
     [AllowAnonymous]
-    public void Demo()
+    public async Task<AccountMeResponse> Demo()
     {
-        throw new NotFoundException("Resource not found");
+        if (!demo.Value.Enabled)
+        {
+            throw new NotFoundException("Resource not found");
+        }
+        // Missing while the nightly reset reloads the seed
+        Account? account = await signIn.UserManager.FindByNameAsync(demo.Value.Username);
+        if (account is not { Active: true })
+        {
+            throw new ServiceUnavailableException(ErrorCodes.DemoUnavailable, "The demo is being prepared, try again in a moment");
+        }
+        await signIn.SignInAsync(account, isPersistent: false);
+        return await SignedInAsync(account);
     }
 
     [HttpPost("logout")]
@@ -43,9 +54,9 @@ public sealed class AuthController(AccountService accounts, SignInManager<Accoun
     }
 
     [HttpGet("me")]
-    public Task<AccountMeResponse> Me(CancellationToken cancellationToken)
+    public async Task<AccountMeResponse> Me(CancellationToken cancellationToken)
     {
-        return accounts.FindMeAsync(cancellationToken);
+        return await accounts.FindMeAsync(cancellationToken) with { Demo = demo.Value.Enabled };
     }
 
     [HttpPost("password")]
@@ -53,7 +64,7 @@ public sealed class AuthController(AccountService accounts, SignInManager<Accoun
     {
         Account account = await accounts.ChangeOwnPasswordAsync(request, cancellationToken);
         await signIn.RefreshSignInAsync(account);
-        return account.ToMeResponse();
+        return account.ToMeResponse() with { Demo = demo.Value.Enabled };
     }
 
     // Open sign-up creates an organization per owner; only for the public demo
@@ -66,5 +77,12 @@ public sealed class AuthController(AccountService accounts, SignInManager<Accoun
             throw new NotFoundException("Resource not found");
         }
         return StatusCode(StatusCodes.Status201Created, await accounts.RegisterAsync(request, cancellationToken));
+    }
+
+    private async Task<AccountMeResponse> SignedInAsync(Account account)
+    {
+        // The CSRF token leaving with this response must be bound to the account
+        HttpContext.User = await signIn.CreateUserPrincipalAsync(account);
+        return account.ToMeResponse() with { Demo = demo.Value.Enabled };
     }
 }

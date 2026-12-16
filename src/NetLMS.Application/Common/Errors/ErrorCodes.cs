@@ -23,6 +23,10 @@ public static class ErrorCodes
 
     public const string LabelDataLocked = "LABEL_DATA_LOCKED";
 
+    public const string DemoRestricted = "DEMO_RESTRICTED";
+    public const string DemoUnavailable = "DEMO_UNAVAILABLE";
+    public const string RateLimited = "RATE_LIMITED";
+
     public static string ForStatus(int status)
     {
         return status switch
