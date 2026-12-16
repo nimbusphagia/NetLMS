@@ -19,8 +19,20 @@ jobs:
       - run: dotnet test --no-build --project tests/Architecture.Tests
       - run: dotnet test --no-build --project tests/Api.IntegrationTests
 
-  docker:
+  # Builds the Docker image and runs the suite that SpringLMS also passes against it
+  acceptance:
     runs-on: ubuntu-latest
+    env:
+      MSSQL_SA_PASSWORD: Ci-sa-pass-1
+      OWNER_PASSWORD: Ci-owner-pass-1
+      REGISTRATION_OPEN: "true"
     steps:
       - uses: actions/checkout@v5
-      - run: docker build -t netlms-api .
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - run: docker compose up -d --build --wait
+      - run: timeout 120 sh -c 'until curl -sf http://localhost:8080/health; do sleep 2; done'
+      - run: dotnet test --project tests/Acceptance.Tests
+      - if: failure()
+        run: docker compose logs api
