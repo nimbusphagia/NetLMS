@@ -30,6 +30,13 @@ services:
       Owner__Password: ${OWNER_PASSWORD}
       Owner__OrganizationName: ${ORGANIZATION_NAME:-Main organization}
       Registration__Open: ${REGISTRATION_OPEN:-false}
+      Demo__Enabled: ${DEMO_ENABLED:-false}
+      Demo__Username: ${DEMO_USERNAME:-sanmartin.bibliotecario}
+      Demo__RequestsPerMinute: ${DEMO_RATE_LIMIT_REQUESTS:-180}
+      Demo__WritesPerMinute: ${DEMO_RATE_LIMIT_WRITES:-40}
+      Demo__EntriesPerMinute: ${DEMO_RATE_LIMIT_ENTRIES:-5}
+      # The demo counts its rate limits by the X-Forwarded-For address
+      ASPNETCORE_FORWARDEDHEADERS_ENABLED: ${DEMO_ENABLED:-false}
 
 volumes:
   mssqldata:

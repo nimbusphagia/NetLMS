@@ -52,6 +52,7 @@ internal sealed class ProblemExceptionHandler(IProblemDetailsService problems, I
             ForbiddenException => 403,
             NotFoundException => 404,
             ConflictException => 409,
+            ServiceUnavailableException => 503,
             _ => 500,
         };
     }

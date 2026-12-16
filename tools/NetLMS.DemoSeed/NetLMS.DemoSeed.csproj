@@ -1,0 +1,16 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\src\NetLMS.Application\NetLMS.Application.csproj" />
+    <ProjectReference Include="..\..\src\NetLMS.Infrastructure\NetLMS.Infrastructure.csproj" />
+  </ItemGroup>
+
+</Project>
